@@ -1,0 +1,11 @@
+{% from "icons.html" import icon %}
+{% macro pill(text, tone='slate') -%}
+<span class="pill {{ tone }}"><span></span>{{ text }}</span>
+{%- endmacro %}
+{% macro csrf_input(csrf) %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro select_method(methods) %}
+<label>Phương thức<select name="phuong_thuc">{% for method in methods %}<option>{{ method }}</option>{% endfor %}</select></label>
+{% endmacro %}
+{% macro empty(glyph, heading, message) %}
+<div class="empty"><span class="tile violet">{{ icon(glyph, 23) }}</span><h3>{{ heading }}</h3><p>{{ message }}</p></div>
+{% endmacro %}

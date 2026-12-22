@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block guest %}
+<main class="login">
+  <section class="login-visual">
+    <div class="brand brand-inverse"><span class="brand-symbol">{{ icon('car', 24) }}</span><span>Thuê Xe Tự Lái</span></div>
+    <h1>Hệ thống quản lý<br>cho thuê xe tự lái</h1>
+  </section>
+  <section class="login-side" aria-labelledby="login-title">
+    <div class="login-form">
+      <span class="tile violet">{{ icon('lock', 23) }}</span>
+      <h2 id="login-title">Đăng nhập</h2>
+      <p>Dùng tài khoản nhân viên để vào hệ thống.</p>
+      {% include "notices.html" %}
+      <form method="post" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Tên đăng nhập
+          <span class="input-icon">{{ icon('user', 18) }}<input name="ten" value="{{ request.form.get('ten', '') }}" autocomplete="username" autofocus required></span>
+        </label>
+        <label>Mật khẩu
+          <span class="input-icon password-field">{{ icon('lock', 18) }}<input id="password" name="mat_khau" type="password" autocomplete="current-password" required>
+          <button class="icon-btn" type="button" data-password aria-pressed="false" aria-label="Hiện mật khẩu">{{ icon('eye', 18) }}</button></span>
+        </label>
+        <button class="btn primary login-submit">Đăng nhập {{ icon('arrow', 18) }}</button>
+      </form>
+    </div>
+  </section>
+</main>
+{% endblock %}

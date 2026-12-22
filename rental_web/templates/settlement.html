@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "components.html" import pill, csrf_input, select_method, empty %}
+{% block content %}
+<div class="page-heading"><div><h1>Thanh toán và quyết toán</h1><p>Đối chiếu các khoản thu, hoàn cọc và thanh lý hợp đồng.</p></div></div>
+{% if invoice %}
+<section class="card invoice">
+  <header class="card-heading"><div><h2>Hóa đơn {{ invoice.maHoaDon }}</h2><p>{{ invoice.maHopDong }} · {{ stamp(invoice.ngayLap) }}</p></div>{{ pill('Đã thanh lý', 'green') }}</header>
+  <div class="card-form stack"><strong class="sum">{{ money(invoice.tongTien) }}</strong><p>{{ invoice.noiDung }}</p></div>
+</section>
+{% endif %}
+<section class="card selector">
+  <form method="get" class="actions">
+    <label>Hợp đồng đã nhận trả xe<select name="ma"><option value="">Chọn hợp đồng</option>{% for item in choices %}<option {% if item.maHopDong == chosen %}selected{% endif %}>{{ item.maHopDong }}</option>{% endfor %}</select></label>
+    <button class="btn secondary">Xem quyết toán</button>
+  </form>
+  {% if hd and customer %}<span class="muted">{{ customer.hoTen }}</span>{% endif %}
+</section>
+
+{% if q %}
+{% if q.soKhoanChoXacNhan %}<div class="notice info">{{ icon('info', 18) }}<span>Còn {{ q.soKhoanChoXacNhan }} khoản phát sinh chờ xác nhận.</span></div>{% endif %}
+<div class="columns workflow-columns">
+  <section class="card">
+    <header class="card-heading"><div><h2>Bảng quyết toán</h2><p>{{ hd.maHopDong }} · {{ q.soNgayThue }} ngày thuê</p></div><span class="tile violet">{{ icon('wallet', 22) }}</span></header>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Khoản</th><th>Diễn giải</th><th class="table-amount">Số tiền</th></tr></thead>
+        <tbody>
+          <tr><td>Tiền thuê</td><td>{{ q.soNgayThue }} ngày × {{ money(q.donGia) }}</td><td class="numeric table-amount">{{ money(q.tienThue) }}</td></tr>
+          <tr><td>Phụ phí đã xác nhận</td><td>Ghi nhận từ biên bản nhận trả</td><td class="numeric table-amount">{{ money(q.tongPhuPhi) }}</td></tr>
+          <tr><td>Tiền cọc đã thu</td><td>Tổng các lần thu cọc</td><td class="numeric table-amount">{{ money(q.tienCoc) }}</td></tr>
+          <tr><td>Khấu trừ từ cọc</td><td>Phụ phí trừ vào tiền cọc</td><td class="numeric table-amount">− {{ money(q.khauTruTuCoc) }}</td></tr>
+          <tr><td>Đã thanh toán</td><td>Tiền thuê và phụ phí đã thu</td><td class="numeric table-amount">{{ money(q.daThanhToan) }}</td></tr>
+          <tr><td>Đã hoàn cọc</td><td>Tiền cọc đã trả cho khách</td><td class="numeric table-amount">{{ money(q.daHoanCoc) }}</td></tr>
+          {% if q.hoanCocChoXuLy %}<tr><td>Hoàn cọc chờ xử lý</td><td>Chờ xác nhận đã trả</td><td class="numeric table-amount">{{ money(q.hoanCocChoXuLy) }}</td></tr>{% endif %}
+          <tr class="table-note"><td>Khách phải trả thêm</td><td>Tiền thuê và phụ phí còn thiếu</td><td class="numeric table-amount">{{ money(q.phaiThuThem) }}</td></tr>
+          <tr class="table-note"><td>Cọc còn phải hoàn</td><td>Phần cọc chưa có giao dịch hoàn trả</td><td class="numeric table-amount">{{ money(q.conPhaiHoan) }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-form stack">
+      <h3>Điều kiện thanh lý</h3>
+      <ul class="checklist">
+        <li class="done">{{ icon('check', 18) }} Đã có biên bản nhận trả xe</li>
+        {% for ok, yes, no in [
+          (not q.soKhoanChoXacNhan, 'Đã xác nhận các khoản phát sinh', 'Còn ' ~ q.soKhoanChoXacNhan ~ ' khoản phát sinh chờ xác nhận'),
+          (not q.phaiThuThem, 'Khách đã thanh toán đủ', 'Khách còn phải trả ' ~ money(q.phaiThuThem)),
+          (not q.conPhaiHoan and not q.hoanCocChoXuLy, 'Đã hoàn tất tiền cọc', 'Còn ' ~ money(q.conPhaiHoan + q.hoanCocChoXuLy) ~ ' tiền cọc chưa hoàn tất')
+        ] %}
+          <li class="{{ 'done' if ok else 'outstanding' }}">{{ icon('check' if ok else 'clock', 18) }} {{ yes if ok else no }}</li>
+        {% endfor %}
+      </ul>
+      <form method="post" class="actions">
+        {{ csrf_input(csrf) }}
+        <button class="btn primary" value="close" name="action" data-confirm="Lập hóa đơn và thanh lý hợp đồng {{ hd.maHopDong }}?" {% if q.soKhoanChoXacNhan or q.phaiThuThem or q.conPhaiHoan or q.hoanCocChoXuLy %}disabled{% endif %}>{{ icon('file', 18) }} Lập hóa đơn và thanh lý</button>
+      </form>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <header class="card-heading"><div><h2>Ghi nhận thanh toán</h2></div><span class="tile violet">{{ icon('wallet', 21) }}</span></header>
+      <form method="post" class="card-form stack">
+        {{ csrf_input(csrf) }}
+        <div class="fields"><label>Số tiền khách trả (₫)<input name="so_tien" inputmode="decimal" value="{{ plain(q.phaiThuThem) }}" required></label>{{ select_method(methods) }}</div>
+        <div class="actions"><button class="btn primary" value="pay" name="action" {% if not q.phaiThuThem %}disabled{% endif %}>Ghi nhận thanh toán</button></div>
+      </form>
+    </section>
+    <section class="card">
+      <header class="card-heading"><div><h2>Hoàn trả tiền cọc</h2></div><span class="tile green">{{ icon('arrow', 21) }}</span></header>
+      <form method="post" class="card-form stack">
+        {{ csrf_input(csrf) }}
+        <div class="fields"><label>Số tiền hoàn (₫)<input name="so_tien" inputmode="decimal" value="{{ plain(q.conPhaiHoan) }}" required></label>{{ select_method(methods) }}</div>
+        <fieldset class="choice-panel">
+          <legend>Kết quả hoàn tiền</legend>
+          <label class="check-label"><input type="radio" name="da_hoan" value="on" required> Đã hoàn thành công</label>
+          <label class="check-label"><input type="radio" name="da_hoan" value="pending" required> Chờ xử lý</label>
+        </fieldset>
+        <div class="actions"><button class="btn primary" value="refund" name="action" {% if not q.conPhaiHoan %}disabled{% endif %}>Ghi nhận hoàn cọc</button></div>
+      </form>
+      {% if pending %}
+        <form method="post" class="card-form stack border-top">
+          {{ csrf_input(csrf) }}
+          <label>Giao dịch hoàn cọc chờ xử lý<select name="giao_dich">{% for gd in pending %}<option value="{{ gd.maGiaoDich }}">{{ gd.maGiaoDich }} · {{ money(gd.soTien) }}</option>{% endfor %}</select></label>
+          <div class="actions"><button class="btn secondary" value="confirm_refund" name="action" data-confirm="Xác nhận đã hoàn tiền cho giao dịch được chọn?">Xác nhận đã hoàn cọc</button></div>
+        </form>
+      {% endif %}
+    </section>
+    <section class="card">
+      <header class="card-heading"><div><h2>Ghi nhận công nợ</h2><p>Dùng khi khách chưa thanh toán đủ.</p></div><span class="tile amber">{{ icon('file', 21) }}</span></header>
+      <form method="post" class="card-form stack">
+        {{ csrf_input(csrf) }}
+        <label>Ghi chú<input name="ghi_chu"></label>
+        <div class="actions"><button class="btn secondary" value="debt" name="action" {% if not q.phaiThuThem %}disabled{% endif %}>Ghi nhận công nợ {{ money(q.phaiThuThem) }}</button></div>
+      </form>
+    </section>
+  </div>
+</div>
+{% else %}
+<section class="card">{{ empty('wallet', 'Chưa chọn quyết toán', 'Chọn hợp đồng đã nhận trả xe để đối chiếu các khoản.') }}</section>
+{% endif %}
+<section class="card disclosure">
+  <header class="card-heading"><div><h2>Công nợ còn mở</h2><p>{{ debts|length }} khoản đang theo dõi</p></div></header>
+  {% if debts %}
+  <div class="table-scroll"><table><thead><tr><th>Mã công nợ</th><th>Hợp đồng</th><th>Còn nợ</th><th>Ngày ghi nhận</th><th>Ghi chú</th></tr></thead>
+  <tbody>{% for debt in debts %}<tr><td>{{ debt.maCongNo }}</td><td><a href="{{ url_for('settlement', ma=debt.maHopDong) }}">{{ debt.maHopDong }}</a></td><td class="numeric">{{ money(debt.soTienConNo) }}</td><td>{{ stamp(debt.ngayGhiNhan) }}</td><td>{{ debt.ghiChu or '—' }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="card-form muted">Hiện chưa có khoản công nợ nào.</div>{% endif %}
+</section>
+{% endblock %}
