@@ -1,0 +1,22 @@
+{% extends "customer_base.html" %}
+{% block content %}
+<section class="card customer-auth wide">
+  <span class="tile violet">{{ icon('user', 23) }}</span>
+  <h1>Đăng ký tài khoản</h1>
+  <p class="muted">Thông tin CCCD và giấy phép lái xe dùng để kiểm tra hồ sơ thuê xe. Nếu bạn đã từng thuê xe tại cửa hàng, hãy nhập đúng CCCD và số điện thoại đã khai báo để dùng lại hồ sơ cũ.</p>
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Họ và tên<input name="hoTen" value="{{ values.get('hoTen', '') }}" autocomplete="name" required></label>
+    <div class="fields">
+      <label>Số CCCD<input name="CCCD" inputmode="numeric" maxlength="12" value="{{ values.get('CCCD', '') }}" required></label>
+      <label>Số điện thoại<input name="soDienThoai" inputmode="tel" maxlength="10" value="{{ values.get('soDienThoai', '') }}" autocomplete="tel" required></label>
+      <label>Số giấy phép lái xe<input name="GPLX" value="{{ values.get('GPLX', '') }}" required></label>
+      <label>Hạn giấy phép lái xe<input name="hanGPLX" type="date" value="{{ values.get('hanGPLX', '') }}" required></label>
+      <label>Mật khẩu<input name="mat_khau" type="password" minlength="6" autocomplete="new-password" required></label>
+      <label>Nhập lại mật khẩu<input name="nhap_lai" type="password" minlength="6" autocomplete="new-password" required></label>
+    </div>
+    <button class="btn primary login-submit">Tạo tài khoản {{ icon('arrow', 18) }}</button>
+  </form>
+  <p class="muted">Đã có tài khoản? <a href="{{ url_for('customer_login') }}">Đăng nhập</a></p>
+</section>
+{% endblock %}

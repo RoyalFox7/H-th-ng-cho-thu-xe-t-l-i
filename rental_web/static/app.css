@@ -324,3 +324,54 @@ tbody tr:hover, tr.selected { background: #faf9ff; }
 }
 .page-heading .segment { margin: 0; flex-shrink: 0; }
 .fee-actions { white-space: nowrap; }
+
+/* Trang khách hàng */
+.block { display: block; }
+.note { max-width: 240px; white-space: normal; margin-top: 4px; }
+.pill.danger-pill { background: #fff0f3; color: #9e2746; }
+.nav-count { margin-left: auto; min-width: 21px; padding: 1px 6px; border-radius: 999px; background: #fff0d8; color: #895211; font-size: 11px; font-weight: 720; text-align: center; }
+.nav-count + .active-dot { margin-left: 6px; }
+.login-switch { margin-top: 18px; color: var(--muted); font-size: 13px; }
+.request-card { margin-bottom: 16px; border-color: #f3dcb0; }
+.request-actions { display: flex; gap: 6px; align-items: center; }
+.request-actions input { min-width: 140px !important; min-height: 36px !important; }
+.request-actions .btn { min-height: 36px; }
+body.customer { min-height: 100dvh; display: flex; flex-direction: column; }
+.customer-header { position: sticky; top: 0; z-index: 7; background: rgb(255 255 255 / .96); border-bottom: 1px solid var(--line); }
+.customer-bar { max-width: 1180px; margin: 0 auto; display: flex; align-items: center; gap: 22px; padding: 11px clamp(18px, 3vw, 43px); }
+.customer-nav { display: flex; gap: 4px; flex: 1; }
+.customer-nav .nav-link { margin: 0; min-height: 40px; }
+.customer-user { display: flex; align-items: center; gap: 8px; }
+.customer-name { font-weight: 640; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.customer-page { flex: 1; width: 100%; }
+.customer-page > .card + .card, .customer-section { margin-top: 18px; }
+.customer-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 26px; align-items: center; margin-bottom: 22px; }
+.customer-hero p { color: var(--muted); margin-top: 10px; max-width: 470px; }
+.customer-search { display: grid; grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; padding: 18px; }
+.customer-search .btn { grid-column: 1 / -1; }
+.car-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; padding: 4px 23px 8px; }
+.car-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; }
+.car-card-head { display: flex; gap: 10px; align-items: center; }
+.car-card-head small { display: block; color: var(--muted); }
+.car-card .split-line { padding-bottom: 6px; }
+.car-card .quote-total { border-bottom: 0; }
+.contract-card { border: 1px solid var(--line); border-radius: 13px; padding: 14px 16px; display: grid; gap: 12px; }
+.contract-card header { align-items: center; }
+.customer-auth { max-width: 420px; margin: 18px auto; padding: 28px; display: grid; gap: 12px; }
+.customer-auth.wide { max-width: 620px; }
+.customer-auth h1 { font-size: 30px; }
+.customer-footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; max-width: 1180px; width: 100%; margin: 0 auto; padding: 16px clamp(18px, 3vw, 43px) 26px; color: var(--muted); font-size: 12px; }
+@media (max-width: 860px) {
+  .customer-hero { grid-template-columns: minmax(0, 1fr); }
+  .customer-bar { flex-wrap: wrap; gap: 10px; }
+  .customer-nav { order: 3; flex-basis: 100%; overflow-x: auto; }
+  .customer-user { margin-left: auto; }
+  .customer-name { display: none; }
+}
+@media (max-width: 540px) {
+  .customer-search { grid-template-columns: minmax(0, 1fr); }
+  .car-grid { padding-left: 13px; padding-right: 13px; }
+  .request-actions { flex-wrap: wrap; }
+}
+.car-card .quote-total { font-size: 14px; }
+.car-card .split-line > * { white-space: nowrap; }

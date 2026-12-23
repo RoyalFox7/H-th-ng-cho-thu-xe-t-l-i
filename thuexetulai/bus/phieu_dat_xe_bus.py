@@ -1,4 +1,4 @@
-"""Chức năng xử lý đặt xe (UC02, UC03, mục 3.5.2)."""
+"""Chức năng xử lý đặt xe (UC02, UC03, mục 3.5.2) và yêu cầu đặt xe của khách hàng (UC15, UC16, UC17)."""
 import math
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -7,6 +7,9 @@ from ..dao import DataProvider, XeDAO, PhieuDatXeDAO, KhachHangDAO
 from ..dto import VaiTro, TinhTrangXe, TrangThaiPhieuDat, PhieuDatXeDTO
 from .ho_tro import KetQuaXuLy, PhanQuyen, ThoiGianHeThong
 from .khach_hang_bus import KhachHangBUS
+
+
+SO_YEU_CAU_CHO_TOI_DA = 3   # số yêu cầu "Chờ xác nhận" tối đa của một khách hàng
 
 
 @dataclass
@@ -105,6 +108,94 @@ class PhieuDatXeBUS:
             gd.hoanTat()
         return KetQuaXuLy.dat(f"Đã cập nhật phiếu {maPhieuDat} sang xe {maXeMoi}, "
                               f"{tgNhan:%d/%m/%Y %H:%M} - {tgTra:%d/%m/%Y %H:%M}.")
+
+    # ------------------------------------------------------------ yêu cầu đặt xe của khách hàng
+    def guiYeuCauDat(self, maKhachHang, maXe, tgNhan, tgTra):
+        """UC15: khách gửi yêu cầu đặt xe trên trang khách hàng. Phiếu ở trạng thái "Chờ xác nhận",
+        chưa có nhân viên tiếp nhận và giữ lịch xe cho đến khi nhân viên duyệt hoặc từ chối."""
+        kh = self.khachHangDAO.getById(maKhachHang)
+        if kh is None:
+            return KetQuaXuLy.loi("Chưa đăng nhập tài khoản khách hàng.")
+        if tgTra <= tgNhan:
+            return KetQuaXuLy.loi("Thời gian trả phải sau thời gian nhận.")
+        if tgNhan < ThoiGianHeThong.now():
+            return KetQuaXuLy.loi("Thời gian nhận xe phải sau thời điểm hiện tại.")
+        loiHoSo = self.khachHangBUS.kiemTraHoSo(kh, tgNhan, tgTra)
+        if loiHoSo:
+            return KetQuaXuLy.loi("Hồ sơ chưa hợp lệ: " + " ".join(loiHoSo))
+        if self.phieuDatXeDAO.demChoXacNhanCuaKhach(maKhachHang) >= SO_YEU_CAU_CHO_TOI_DA:
+            return KetQuaXuLy.loi(f"Bạn đang có {SO_YEU_CAU_CHO_TOI_DA} yêu cầu chờ xác nhận. "
+                                  "Vui lòng chờ cửa hàng phản hồi hoặc hủy bớt yêu cầu.")
+        xe = self.xeDAO.getById(maXe)
+        if xe is None or xe.tinhTrang == TinhTrangXe.CanSuaChua:
+            return KetQuaXuLy.loi("Xe được chọn hiện không cho thuê.")
+        with DataProvider.batDauGiaoDich() as gd:
+            self.xeDAO.khoaXe(maXe)
+            if self.phieuDatXeDAO.demLichTrung(maXe, tgNhan, tgTra) > 0:
+                return KetQuaXuLy.loi("Xe vừa được đặt trong khoảng thời gian này, vui lòng chọn xe khác.")
+            pd = PhieuDatXeDTO(maPhieuDat=self.phieuDatXeDAO.taoMaMoi(), maKhachHang=maKhachHang, maXe=maXe,
+                               maNhanVienTiepNhan=None, thoiGianNhanDuKien=tgNhan, thoiGianTraDuKien=tgTra,
+                               ngayDat=ThoiGianHeThong.now(), trangThai=TrangThaiPhieuDat.ChoXacNhan)
+            self.phieuDatXeDAO.insert(pd)
+            gd.hoanTat()
+        return KetQuaXuLy.dat(f"Đã gửi yêu cầu {pd.maPhieuDat}. Cửa hàng sẽ liên hệ để xác nhận.", pd.maPhieuDat)
+
+    def huyYeuCau(self, maPhieuDat, maKhachHang, lyDo=None):
+        """UC16: khách hủy yêu cầu của mình khi yêu cầu còn "Chờ xác nhận"."""
+        pd = self.phieuDatXeDAO.getById(maPhieuDat)
+        if pd is None or pd.maKhachHang != maKhachHang:
+            return KetQuaXuLy.loi("Không tìm thấy yêu cầu đặt xe.")
+        if pd.trangThai != TrangThaiPhieuDat.ChoXacNhan:
+            return KetQuaXuLy.loi("Chỉ hủy được yêu cầu đang chờ xác nhận. "
+                                  "Phiếu đã xác nhận vui lòng liên hệ cửa hàng.")
+        self.phieuDatXeDAO.capNhatTrangThai(maPhieuDat, TrangThaiPhieuDat.DaHuy,
+                                             (lyDo or "").strip()[:300] or "Khách hủy yêu cầu")
+        return KetQuaXuLy.dat(f"Đã hủy yêu cầu {maPhieuDat}.")
+
+    def layPhieuDatCuaKhach(self, maKhachHang):
+        return self.phieuDatXeDAO.getByKhachHang(maKhachHang)
+
+    def layYeuCauChoXacNhan(self):
+        return self.phieuDatXeDAO.getChoXacNhan()
+
+    def duyetYeuCau(self, maPhieuDat, nguoiThucHien):
+        """Nhân viên cho thuê duyệt yêu cầu của khách (UC17): kiểm tra lại hồ sơ,
+        tình trạng xe và lịch trùng rồi chuyển phiếu sang "Đã xác nhận"."""
+        loi = PhanQuyen.kiemTra(nguoiThucHien, VaiTro.NhanVienChoThue)
+        if loi:
+            return KetQuaXuLy.loi(loi)
+        pd = self.phieuDatXeDAO.getById(maPhieuDat)
+        if pd is None or pd.trangThai != TrangThaiPhieuDat.ChoXacNhan:
+            return KetQuaXuLy.loi("Yêu cầu không còn ở trạng thái chờ xác nhận.")
+        loiHoSo = self.khachHangBUS.kiemTraHoSo(self.khachHangDAO.getById(pd.maKhachHang),
+                                                pd.thoiGianNhanDuKien, pd.thoiGianTraDuKien)
+        if loiHoSo:
+            return KetQuaXuLy.loi("Hồ sơ khách chưa hợp lệ: " + " ".join(loiHoSo) + " Hãy từ chối và nêu lý do.")
+        xe = self.xeDAO.getById(pd.maXe)
+        if xe is None or xe.tinhTrang == TinhTrangXe.CanSuaChua:
+            return KetQuaXuLy.loi("Xe của yêu cầu đang sửa chữa / bảo dưỡng. Hãy từ chối và đề xuất xe khác.")
+        with DataProvider.batDauGiaoDich() as gd:
+            self.xeDAO.khoaXe(pd.maXe)
+            if self.phieuDatXeDAO.demLichTrung(pd.maXe, pd.thoiGianNhanDuKien, pd.thoiGianTraDuKien,
+                                               boQuaPhieuDat=maPhieuDat) > 0:
+                return KetQuaXuLy.loi("Xe đã có lịch khác trùng thời gian. Hãy từ chối yêu cầu.")
+            if not self.phieuDatXeDAO.xacNhanYeuCau(maPhieuDat, nguoiThucHien.maNhanVien):
+                return KetQuaXuLy.loi("Yêu cầu vừa được xử lý bởi người khác.")
+            gd.hoanTat()
+        return KetQuaXuLy.dat(f"Đã xác nhận yêu cầu {maPhieuDat}; phiếu đặt đã giữ lịch xe.", maPhieuDat)
+
+    def tuChoiYeuCau(self, maPhieuDat, lyDo, nguoiThucHien):
+        """Nhân viên từ chối yêu cầu của khách, bắt buộc ghi lý do để khách xem trên trang khách hàng."""
+        loi = PhanQuyen.kiemTra(nguoiThucHien, VaiTro.NhanVienChoThue)
+        if loi:
+            return KetQuaXuLy.loi(loi)
+        if not lyDo or not lyDo.strip():
+            return KetQuaXuLy.loi("Nhập lý do từ chối để khách hàng biết.")
+        pd = self.phieuDatXeDAO.getById(maPhieuDat)
+        if pd is None or pd.trangThai != TrangThaiPhieuDat.ChoXacNhan:
+            return KetQuaXuLy.loi("Yêu cầu không còn ở trạng thái chờ xác nhận.")
+        self.phieuDatXeDAO.capNhatTrangThai(maPhieuDat, TrangThaiPhieuDat.BiTuChoi, lyDo.strip()[:300])
+        return KetQuaXuLy.dat(f"Đã từ chối yêu cầu {maPhieuDat}.")
 
     def layPhieuDatDaXacNhan(self):
         return self.phieuDatXeDAO.getDaXacNhan()

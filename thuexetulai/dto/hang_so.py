@@ -17,9 +17,12 @@ class TinhTrangXe:
 
 
 class TrangThaiPhieuDat:
+    ChoXacNhan = "Chờ xác nhận"      # khách gửi yêu cầu qua trang khách hàng, chờ nhân viên duyệt
     DaXacNhan = "Đã xác nhận"
     DaLapHopDong = "Đã lập hợp đồng"
     DaHuy = "Đã hủy"
+    BiTuChoi = "Bị từ chối"
+    GIU_LICH = (ChoXacNhan, DaXacNhan)  # các trạng thái đang giữ lịch xe
 
 
 class TrangThaiHopDong:

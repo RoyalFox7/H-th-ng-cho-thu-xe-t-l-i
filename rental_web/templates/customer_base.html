@@ -1,0 +1,49 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | Thuê Xe Tự Lái</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="customer">
+<header class="customer-header">
+  <div class="customer-bar">
+    <a class="brand" href="{{ url_for('customer_home') }}">
+      <span class="brand-symbol">{{ icon('car', 23) }}</span>
+      <span>Thuê Xe Tự Lái<small>Đặt xe trực tuyến</small></span>
+    </a>
+    <nav class="customer-nav" aria-label="Trang khách hàng">
+      {% for endpoint, label, glyph in customer_nav %}
+      {% if endpoint == 'customer_home' or g.customer %}
+      <a href="{{ url_for(endpoint) }}" class="nav-link {{ 'active' if request.endpoint == endpoint }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ icon(glyph, 18) }} <span>{{ label }}</span></a>
+      {% endif %}
+      {% endfor %}
+    </nav>
+    <div class="customer-user">
+      {% if g.customer %}
+      <span class="avatar">{{ g.customer.hoTen.split()[-1][:1] }}</span>
+      <span class="customer-name">{{ g.customer.hoTen }}</span>
+      <form method="post" action="{{ url_for('customer_logout') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="icon-btn" type="submit" title="Đăng xuất" aria-label="Đăng xuất">{{ icon('logout', 19) }}</button>
+      </form>
+      {% else %}
+      <a class="btn quiet" href="{{ url_for('customer_login') }}">Đăng nhập</a>
+      <a class="btn primary" href="{{ url_for('customer_register') }}">Đăng ký</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+<main class="page customer-page">
+  {% include "notices.html" %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="customer-footer">
+  <span>Thuê Xe Tự Lái · Cửa hàng xác nhận mọi yêu cầu đặt xe trước khi giữ lịch chính thức.</span>
+  <a href="{{ url_for('login') }}">Đăng nhập nhân viên</a>
+</footer>
+</body>
+</html>

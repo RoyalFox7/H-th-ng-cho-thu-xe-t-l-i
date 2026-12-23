@@ -21,6 +21,10 @@ class HopDongBUS:
     def layTheoTrangThai(self, trangThai):
         return self.hopDongDAO.getTheoTrangThai(trangThai)
 
+    def layHopDongCuaKhach(self, maKhachHang):
+        """Hợp đồng đã có hiệu lực của khách (bỏ bản nháp) để khách theo dõi trên trang khách hàng."""
+        return [hd for hd in self.hopDongDAO.getByKhachHang(maKhachHang) if hd.trangThai != TrangThaiHopDong.Nhap]
+
     def layThongTinPhieuDat(self, maPhieuDat):
         """Tạo bản nháp gợi ý từ phiếu đặt: thời gian, đơn giá theo xe (bước 1 của UC04)."""
         pd = self.phieuDatXeDAO.getById(maPhieuDat)

@@ -2,6 +2,31 @@
 {% from "components.html" import pill, csrf_input, empty %}
 {% block content %}
 <div class="page-heading"><div><h1>Xử lý đặt xe</h1><p>Tra cứu hồ sơ khách, kiểm tra lịch trống và giữ xe.</p></div>{% if pd %}<a class="btn primary" href="{{ url_for('booking') }}">{{ icon('plus', 18) }} Tạo phiếu mới</a>{% endif %}</div>
+{% if requests_waiting %}
+<section class="card request-card" id="yeu-cau">
+  <header class="card-heading"><div><h2>Yêu cầu đặt xe từ khách hàng</h2><p>Kiểm tra hồ sơ và lịch xe rồi xác nhận, hoặc từ chối kèm lý do để khách xem trên trang khách hàng.</p></div>{{ pill(requests_waiting|length ~ ' chờ duyệt', 'amber') }}</header>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Mã</th><th>Khách hàng</th><th>Xe</th><th>Nhận → trả</th><th>Gửi lúc</th><th>Xử lý</th></tr></thead>
+      <tbody>
+      {% for item, kh, xe in requests_waiting %}
+      <tr>
+        <td><strong>{{ item.maPhieuDat }}</strong></td>
+        <td>{{ kh.hoTen }}<small class="muted block">{{ kh.soDienThoai }} · GPLX hạn {{ kh.hanGPLX.strftime('%d/%m/%Y') }}</small></td>
+        <td>{{ car_name(xe) }}<small class="muted block">{{ xe.bienSo }} · {{ xe.maXe }}</small></td>
+        <td>{{ stamp(item.thoiGianNhanDuKien) }}<small class="muted block">→ {{ stamp(item.thoiGianTraDuKien) }}</small></td>
+        <td>{{ stamp(item.ngayDat) }}</td>
+        <td><form method="post" action="{{ url_for('booking_requests') }}" class="request-actions">{{ csrf_input(csrf) }}<input type="hidden" name="ma" value="{{ item.maPhieuDat }}">
+          <button class="btn primary" name="action" value="approve">{{ icon('check', 16) }} Xác nhận</button>
+          <input name="ly_do" placeholder="Lý do từ chối" aria-label="Lý do từ chối {{ item.maPhieuDat }}">
+          <button class="btn danger" name="action" value="reject">Từ chối</button></form></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
 <section class="card selector">
   <form method="get" class="actions"><label>Mở phiếu đã xác nhận<select name="phieu"><option value="">Chọn phiếu đặt</option>{% for item in bookings %}<option value="{{ item.maPhieuDat }}" {% if pd and pd.maPhieuDat == item.maPhieuDat %}selected{% endif %}>{{ item.maPhieuDat }} · {{ item.maXe }} · {{ stamp(item.thoiGianNhanDuKien) }}</option>{% endfor %}</select></label><button class="btn secondary">Mở phiếu</button></form>
   {% if pd %}<a class="btn quiet" href="{{ url_for('contract', ma=pd.maPhieuDat) }}">Lập hợp đồng {{ icon('arrow', 17) }}</a>{% else %}<span class="selector-tip">Mở phiếu cũ để đổi xe, đổi lịch hoặc hủy phiếu.</span>{% endif %}

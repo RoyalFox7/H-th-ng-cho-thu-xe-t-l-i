@@ -1,0 +1,55 @@
+{% extends "customer_base.html" %}
+{% from "components.html" import pill, csrf_input, empty %}
+{% block content %}
+<div class="page-heading"><div><h1>Đơn thuê của tôi</h1><p>Theo dõi yêu cầu đặt xe, hợp đồng và các khoản thanh toán.</p></div><a class="btn primary" href="{{ url_for('customer_home') }}">{{ icon('plus', 18) }} Đặt xe mới</a></div>
+
+<section class="card">
+  <header class="card-heading"><div><h2>Yêu cầu và phiếu đặt xe</h2><p>Yêu cầu đang chờ xác nhận vẫn giữ lịch xe cho bạn; bạn có thể hủy khi cửa hàng chưa xác nhận.</p></div><span class="tile blue">{{ icon('calendar', 21) }}</span></header>
+  {% if bookings %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Mã</th><th>Xe</th><th>Nhận xe</th><th>Trả xe</th><th class="table-amount">Tạm tính</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody>
+      {% for pd, xe, days in bookings %}
+      <tr>
+        <td><strong>{{ pd.maPhieuDat }}</strong><small class="muted block">Gửi {{ stamp(pd.ngayDat) }}</small></td>
+        <td>{{ car_name(xe) }}<small class="muted block">{{ xe.loaiXe if xe }}</small></td>
+        <td>{{ stamp(pd.thoiGianNhanDuKien) }}</td><td>{{ stamp(pd.thoiGianTraDuKien) }}</td>
+        <td class="table-amount numeric">{{ money(xe.donGiaThue * days) if xe }}<small class="muted block">{{ days }} ngày</small></td>
+        <td>{{ pill(pd.trangThai, booking_tone.get(pd.trangThai, 'slate')) }}{% if pd.ghiChu %}<small class="muted block note">{{ pd.ghiChu }}</small>{% endif %}</td>
+        <td class="table-amount">{% if pd.trangThai == waiting %}
+          <form method="post">{{ csrf_input(csrf) }}<input type="hidden" name="ma" value="{{ pd.maPhieuDat }}">
+            <button class="btn danger" name="action" value="cancel" data-confirm="Hủy yêu cầu {{ pd.maPhieuDat }}?">{{ icon('x', 15) }} Hủy</button></form>
+        {% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty('calendar', 'Chưa có yêu cầu đặt xe', 'Tìm xe trống và gửi yêu cầu, cửa hàng sẽ xác nhận cho bạn.') }}{% endif %}
+</section>
+
+<section class="card customer-section">
+  <header class="card-heading"><div><h2>Hợp đồng thuê xe</h2><p>Hợp đồng được lập tại cửa hàng sau khi phiếu đặt được xác nhận.</p></div><span class="tile violet">{{ icon('file', 21) }}</span></header>
+  {% if contracts %}
+  <div class="card-form stack">
+    {% for c in contracts %}
+    <article class="contract-card">
+      <header class="split-line"><div><strong>{{ c.hd.maHopDong }} · {{ car_name(c.xe) }}</strong><small class="muted block">{{ stamp(c.hd.ngayNhan) }} → {{ stamp(c.hd.ngayTra) }}</small></div>{{ pill(c.hd.trangThai, contract_tone.get(c.hd.trangThai, 'slate')) }}</header>
+      <dl class="data-pair">
+        <dt>Đơn giá</dt><dd>{{ money(c.hd.donGia) }} / ngày</dd>
+        <dt>Tiền cọc</dt><dd>{{ money(c.hd.tienCoc) }} (đã nộp {{ money(c.paid) }})</dd>
+        {% if c.q %}
+        <dt>Tiền thuê</dt><dd>{{ money(c.q.tienThue) }} ({{ c.q.soNgayThue }} ngày)</dd>
+        <dt>Phụ phí phát sinh</dt><dd>{{ money(c.q.tongPhuPhi) }}{% if c.q.soKhoanChoXacNhan %} · {{ c.q.soKhoanChoXacNhan }} khoản đang chờ thống nhất{% endif %}</dd>
+        <dt>Còn phải trả</dt><dd>{{ money(c.q.phaiThuThem) }}</dd>
+        <dt>Cọc được hoàn</dt><dd>{{ money(c.q.tienHoanCoc) }}{% if c.q.daHoanCoc %} (đã hoàn {{ money(c.q.daHoanCoc) }}){% endif %}</dd>
+        {% endif %}
+        {% if c.invoice %}<dt>Hóa đơn</dt><dd>{{ c.invoice.maHoaDon }} · {{ money(c.invoice.tongTien) }} · {{ stamp(c.invoice.ngayLap) }}</dd>{% endif %}
+      </dl>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}{{ empty('file', 'Chưa có hợp đồng', 'Hợp đồng sẽ hiển thị tại đây sau khi bạn ký tại cửa hàng.') }}{% endif %}
+</section>
+{% endblock %}

@@ -17,6 +17,7 @@ class KhachHangDTO:
     soDienThoai: Optional[str] = None
     GPLX: Optional[str] = None
     hanGPLX: Optional[date] = None
+    matKhauHash: Optional[str] = None   # chỉ tầng BUS dùng để đăng nhập; không đưa lên giao diện
 
 
 @dataclass
@@ -51,6 +52,7 @@ class PhieuDatXeDTO:
     thoiGianTraDuKien: Optional[datetime] = None
     ngayDat: Optional[datetime] = None
     trangThai: Optional[str] = None
+    ghiChu: Optional[str] = None        # lý do từ chối hoặc hủy yêu cầu đặt xe
 
 
 @dataclass

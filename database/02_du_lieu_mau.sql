@@ -87,3 +87,8 @@ INSERT INTO KHACHHANG (maKhachHang, hoTen, CCCD, soDienThoai, GPLX, hanGPLX) VAL
  ('KH0023', 'Hà Thị Thu Trang', '079304200112', '0976001122', '792100001122', '2029-09-19'),
  ('KH0024', 'Tạ Quang Vinh', '079097211223', '0906112233', '792201112233', '2032-10-31'),
  ('KH0025', 'Lại Thị Diễm My', '079301222334', '0917223344', '792302223344', '2030-12-24');
+
+/* Tài khoản mẫu trên trang khách hàng (đăng nhập bằng số điện thoại, mật khẩu Khach@123).
+   Các khách hàng còn lại chưa đăng ký tài khoản. */
+UPDATE KHACHHANG SET matKhauHash = '10000.S2hhY2hIYW5nTWF1MjAyNg==.JZqwpF7T5u9bGdjb5qPnLTDWyHG/NmHeT7dAUDxTqO0='
+ WHERE maKhachHang IN ('KH0001', 'KH0002', 'KH0003');

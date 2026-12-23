@@ -1,0 +1,32 @@
+{% extends "customer_base.html" %}
+{% from "components.html" import csrf_input %}
+{% block content %}
+<div class="page-heading"><div><h1>Tài khoản</h1><p>Cập nhật thông tin liên hệ, giấy phép lái xe và mật khẩu.</p></div></div>
+<div class="columns">
+  <section class="card">
+    <header class="card-heading"><div><h2>Hồ sơ thuê xe</h2><p>Họ tên và CCCD chỉ được sửa tại cửa hàng.</p></div><span class="tile violet">{{ icon('user', 21) }}</span></header>
+    <form method="post" class="card-form stack">
+      {{ csrf_input(csrf) }}
+      <div class="fields">
+        <label>Họ và tên<input value="{{ kh.hoTen }}" readonly></label>
+        <label>Số CCCD<input value="{{ kh.CCCD }}" readonly></label>
+        <label>Số điện thoại<input name="soDienThoai" inputmode="tel" maxlength="10" value="{{ kh.soDienThoai }}" required></label>
+        <label>Số giấy phép lái xe<input name="GPLX" value="{{ kh.GPLX }}" required></label>
+        <label>Hạn giấy phép lái xe<input name="hanGPLX" type="date" value="{{ expiry }}" required></label>
+        <label>Mã khách hàng<input value="{{ kh.maKhachHang }}" readonly></label>
+      </div>
+      <div class="actions"><button class="btn primary" name="action" value="profile">{{ icon('check', 17) }} Lưu thông tin</button></div>
+    </form>
+  </section>
+  <section class="card">
+    <header class="card-heading"><div><h2>Đổi mật khẩu</h2></div><span class="tile blue">{{ icon('lock', 21) }}</span></header>
+    <form method="post" class="card-form stack">
+      {{ csrf_input(csrf) }}
+      <label>Mật khẩu hiện tại<input name="mat_khau_cu" type="password" autocomplete="current-password" required></label>
+      <label>Mật khẩu mới<input name="mat_khau_moi" type="password" minlength="6" autocomplete="new-password" required></label>
+      <label>Nhập lại mật khẩu mới<input name="nhap_lai" type="password" minlength="6" autocomplete="new-password" required></label>
+      <div class="actions"><button class="btn secondary" name="action" value="password">Đổi mật khẩu</button></div>
+    </form>
+  </section>
+</div>
+{% endblock %}

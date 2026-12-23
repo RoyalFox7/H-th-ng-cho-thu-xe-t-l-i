@@ -144,6 +144,7 @@ def authorize():
     if request.endpoint == "static":
         return
     g.user = NhanVienDTO(**session["user"]) if "user" in session else None
+    g.customer = KhachHangDTO(**session["customer"]) if "customer" in session else None
     if "csrf" not in session:
         session["csrf"] = secrets.token_urlsafe(32)
     if request.method == "POST":
@@ -182,6 +183,8 @@ def request_error(error):
 
 @app.route("/")
 def index():
+    if g.customer:
+        return redirect(url_for("customer_home"))
     return redirect(url_for(NAV[g.user.vaiTro][0][0] if g.user else "login"))
 
 
@@ -251,6 +254,8 @@ def fleet():
 def booking():
     bus, customers, fleet_bus = PhieuDatXeBUS(), KhachHangBUS(), XeBUS()
     bookings = bus.layPhieuDatDaXacNhan()
+    requests_waiting = [(item, customers.layKhachHang(item.maKhachHang), fleet_bus.layXe(item.maXe))
+                        for item in bus.layYeuCauChoXacNhan()]
     chosen = request.args.get("phieu", "")
     pd = next((item for item in bookings if item.maPhieuDat == chosen), None)
     if chosen and not pd:
@@ -326,7 +331,7 @@ def booking():
     else:
         selected_xe = None
     return render_template("booking.html", title="Xử lý đặt xe", values=values, kinds=kinds, pd=pd,
-                           bookings=bookings, results=results, overlaps=overlaps, days=days,
+                           bookings=bookings, requests_waiting=requests_waiting, results=results, overlaps=overlaps, days=days,
                            profile_valid=profile_valid, selected_xe=selected_xe,
                            pickup=stamp(time_value(values["nhan"], "Nhận xe")) if days else "",
                            dropoff=stamp(time_value(values["tra"], "Trả xe")) if days else "")
@@ -548,3 +553,6 @@ def settlement():
 
 def configure_database():
     DataProvider.cauHinhTuTep()
+
+
+from . import cong_khach_hang  # noqa: E402,F401  (đăng ký các trang khách hàng)

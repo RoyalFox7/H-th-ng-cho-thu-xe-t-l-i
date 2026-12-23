@@ -1,0 +1,60 @@
+{% extends "customer_base.html" %}
+{% from "components.html" import pill, csrf_input, empty %}
+{% block content %}
+<section class="customer-hero">
+  <div>
+    <h1>Thuê xe tự lái theo ngày</h1>
+    <p>Chọn loại xe và thời gian, xem xe còn trống và gửi yêu cầu đặt. Cửa hàng xác nhận yêu cầu, sau đó bạn đến ký hợp đồng và nộp cọc khi nhận xe.</p>
+  </div>
+  <form method="get" class="card customer-search" action="{{ url_for('customer_home') }}">
+    <label>Loại xe<select name="loai" required><option value="">Chọn loại xe</option>{% for name, _ in kinds %}<option {% if name == values.loai %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Nhận xe<input name="nhan" type="datetime-local" value="{{ values.nhan }}" required></label>
+    <label>Trả xe<input name="tra" type="datetime-local" value="{{ values.tra }}" required></label>
+    <button class="btn primary">{{ icon('search', 17) }} Tìm xe trống</button>
+  </form>
+</section>
+
+{% if searched %}
+<section class="card">
+  <header class="card-heading"><div><h2>Xe còn trống</h2>{% if days %}<p>{{ values.loai }} · {{ pickup }} → {{ dropoff }} · tính {{ days }} ngày</p>{% endif %}</div>{% if days %}{{ pill(results|length ~ ' xe', 'green') }}{% endif %}</header>
+  {% if results %}
+  <div class="car-grid">
+    {% for xe in results %}
+    <form method="post" action="{{ url_for('customer_request') }}" class="car-card">
+      {{ csrf_input(csrf) }}
+      <input type="hidden" name="xe" value="{{ xe.maXe }}"><input type="hidden" name="loai" value="{{ values.loai }}">
+      <input type="hidden" name="nhan" value="{{ values.nhan }}"><input type="hidden" name="tra" value="{{ values.tra }}">
+      <div class="car-card-head"><span class="mini-tile">{{ icon('car', 20) }}</span><div><strong>{{ car_name(xe) }}</strong><small>{{ xe.loaiXe }} · {{ xe.soCho }} chỗ</small></div></div>
+      <div class="split-line"><span>Giá thuê</span><strong>{{ money(xe.donGiaThue) }} / ngày</strong></div>
+      <div class="split-line quote-total"><span>Tạm tính {{ days }} ngày</span><strong>{{ money(xe.donGiaThue * days) }}</strong></div>
+      {% if g.customer %}
+      <button class="btn primary wide-action" data-confirm="Gửi yêu cầu đặt {{ car_name(xe) }} từ {{ pickup }} đến {{ dropoff }}?">{{ icon('check', 17) }} Gửi yêu cầu đặt xe</button>
+      {% else %}
+      <a class="btn secondary wide-action" href="{{ url_for('customer_login', next=request.full_path) }}">Đăng nhập để đặt xe</a>
+      {% endif %}
+    </form>
+    {% endfor %}
+  </div>
+  <p class="card-form muted">Giá tạm tính chưa gồm tiền cọc và phụ phí phát sinh (nếu có). Tiền cọc được ghi trong hợp đồng khi bạn đến nhận xe.</p>
+  {% elif days %}{{ empty('car', 'Không còn xe trống', 'Thử loại xe khác hoặc đổi thời gian nhận, trả xe.') }}
+  {% else %}{{ empty('calendar', 'Chưa tìm được xe', 'Kiểm tra lại thời gian nhận và trả xe.') }}
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <header class="card-heading"><div><h2>Bảng giá theo loại xe</h2><p>Giá thuê mỗi ngày của các xe đang cho thuê.</p></div><span class="tile violet">{{ icon('wallet', 21) }}</span></header>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Loại xe</th><th>Số chỗ</th><th>Số xe</th><th class="table-amount">Giá / ngày</th><th></th></tr></thead>
+      <tbody>
+      {% for name, item in kinds %}
+      <tr><td><strong>{{ name }}</strong></td><td>{{ item.seats|sort|join(', ') }}</td><td>{{ item.count }}</td>
+        <td class="table-amount numeric">{% if item.low == item.high %}{{ money(item.low) }}{% else %}{{ money(item.low) }} – {{ money(item.high) }}{% endif %}</td>
+        <td class="table-amount"><a href="{{ url_for('customer_home', loai=name, nhan=values.nhan, tra=values.tra) }}">Xem xe trống</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

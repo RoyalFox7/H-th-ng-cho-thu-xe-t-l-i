@@ -176,5 +176,94 @@ check("Hợp đồng đã hủy rời khỏi danh sách", "Không có hợp đ�
 
 r = nv.post("/thanh-toan", action="refund_cancelled")
 check("Nhân viên cho thuê không vào được trang Thanh toán", r.status_code == 403)
+
+# ------------------------------------------------------------------ trang khách hàng
+class K(C):
+    """Phiên trình duyệt của khách hàng (đăng nhập bằng số điện thoại)."""
+    def __init__(self, phone=None, password="Khach@123", next_url=None):
+        self.c = app.test_client()
+        r = self.c.get("/khach/dang-nhap")
+        self.csrf = re.search(r'name="csrf" value="([^"]+)"', r.text).group(1)
+        if phone:
+            self.last = self.c.post("/khach/dang-nhap" + (f"?next={next_url}" if next_url else ""),
+                                    data=dict(csrf=self.csrf, so_dien_thoai=phone, mat_khau=password))
+            self.csrf = re.search(r'name="csrf" value="([^"]+)"', self.get("/khach").text).group(1)
+
+
+print("\n== Trang khách hàng")
+clock(now)
+khach = K()
+nhan3 = (now + timedelta(days=10)).replace(hour=8, minute=0)
+tra3 = nhan3 + timedelta(days=2)
+tim = f"/khach?loai=Sedan&nhan={f(nhan3)}&tra={f(tra3)}"
+r = khach.get("/khach")
+check("Khách chưa đăng nhập xem được bảng giá", "Bảng giá theo loại xe" in r.text and "Sedan" in r.text)
+r = khach.get(tim)
+check("Khách chưa đăng nhập thấy xe trống và nút đăng nhập để đặt", "Xe còn trống" in r.text and "Đăng nhập để đặt xe" in r.text)
+r = khach.post("/khach/dat-xe", xe="XE001", nhan=f(nhan3), tra=f(tra3), loai="Sedan")
+check("Gửi yêu cầu khi chưa đăng nhập -> chuyển tới trang đăng nhập", "/khach/dang-nhap" in r.request.path)
+r = khach.post("/khach/dang-ky", hoTen="Lâm Gia Huy", CCCD="079299123456", soDienThoai="0911222333",
+               GPLX="799123123123", hanGPLX="2031-01-01", mat_khau="Huy@2026", nhap_lai="Huy@2027")
+check("Đăng ký với mật khẩu nhập lại sai bị báo lỗi", "không khớp" in flashes(r.text), flashes(r.text))
+check("Form đăng ký giữ lại thông tin đã nhập, không giữ mật khẩu",
+      'value="079299123456"' in r.text and "Huy@2026" not in r.text)
+r = khach.post("/khach/dang-ky", hoTen="Lâm Gia Huy", CCCD="079299123456", soDienThoai="0911222333",
+               GPLX="799123123123", hanGPLX="2031-01-01", mat_khau="Huy@2026", nhap_lai="Huy@2026")
+check("Đăng ký thành công và vào thẳng trang khách hàng",
+      "Đăng ký tài khoản thành công" in flashes(r.text) and "Lâm Gia Huy" in r.text, flashes(r.text))
+
+khoa = K("0912345678", next_url="https://vi-du.com/x")
+check("Tham số next trỏ ra ngoài bị bỏ qua sau đăng nhập", khoa.last.headers["Location"].endswith("/khach"),
+      khoa.last.headers.get("Location"))
+r = khoa.get("/khach/don-thue")
+check("Khách xem hợp đồng đã thanh lý và hóa đơn của mình", hd in r.text and "Đã thanh lý" in r.text and "HDN" in r.text)
+r = khoa.get(tim)
+xe3 = re.findall(r'name="xe" value="(XE\d+)"', r.text)
+check("Khách đã đăng nhập thấy nút gửi yêu cầu", bool(xe3) and "Gửi yêu cầu đặt xe" in r.text)
+r = khoa.post("/khach/dat-xe", xe=xe3[0], nhan=f(nhan3), tra=f(tra3), loai="Sedan")
+check("Gửi yêu cầu đặt xe", "Đã gửi yêu cầu" in flashes(r.text) and "Chờ xác nhận" in r.text, flashes(r.text))
+yc = re.search(r"yêu cầu (PD\d+)", flashes(r.text)).group(1)
+r = khoa.get(tim)
+check("Xe vừa yêu cầu không còn hiện trong danh sách trống", f'value="{xe3[0]}"' not in r.text)
+
+r = nv.get("/dat-xe")
+check("Trang Đặt xe của nhân viên hiện yêu cầu chờ duyệt và số đếm trên menu",
+      yc in r.text and "Yêu cầu đặt xe từ khách hàng" in r.text and 'class="nav-count"' in r.text)
+r = nv.post("/dat-xe/yeu-cau", ma=yc, action="reject", ly_do="")
+check("Từ chối không có lý do bị báo lỗi", "lý do" in flashes(r.text), flashes(r.text))
+r = nv.post("/dat-xe/yeu-cau", ma=yc, action="approve")
+check("Nhân viên xác nhận yêu cầu và mở phiếu để lập hợp đồng",
+      "Đã xác nhận yêu cầu" in flashes(r.text) and f"phieu={yc}" in r.request.full_path, flashes(r.text))
+r = khoa.get("/khach/don-thue")
+check("Khách thấy phiếu đã được xác nhận", re.search(yc + r".*?Đã xác nhận", r.text, re.S) is not None)
+check("Phiếu đã xác nhận không còn nút hủy cho khách",
+      re.search(r'name="ma" value="' + yc + '"', r.text) is None)
+
+r = khoa.post("/khach/dat-xe", xe=xe3[-1] if len(xe3) > 1 else xe3[0], loai="Sedan",
+              nhan=f(nhan3 + timedelta(days=5)), tra=f(tra3 + timedelta(days=5)))
+yc2 = re.search(r"yêu cầu (PD\d+)", flashes(r.text)).group(1)
+r = khoa.post("/khach/don-thue", action="cancel", ma=yc2)
+check("Khách hủy yêu cầu đang chờ", f"Đã hủy yêu cầu {yc2}" in flashes(r.text), flashes(r.text))
+r = khoa.post("/khach/dat-xe", xe=xe3[0], loai="Sedan",
+              nhan=f(nhan3 + timedelta(days=8)), tra=f(tra3 + timedelta(days=8)))
+yc3 = re.search(r"yêu cầu (PD\d+)", flashes(r.text)).group(1)
+nv.post("/dat-xe/yeu-cau", ma=yc3, action="reject", ly_do="Xe bảo dưỡng trong thời gian này")
+r = khoa.get("/khach/don-thue")
+check("Khách thấy lý do bị từ chối", "Bị từ chối" in r.text and "Xe bảo dưỡng trong thời gian này" in r.text)
+huy = K("0911222333", "Huy@2026")
+r = huy.post("/khach/don-thue", action="cancel", ma=yc3)
+check("Khách khác không hủy được yêu cầu", "Không tìm thấy" in flashes(r.text), flashes(r.text))
+
+r = khoa.get("/dat-xe")
+check("Khách hàng không vào được trang nghiệp vụ nhân viên", r.request.path == "/dang-nhap")
+r = nv.get("/khach/don-thue")
+check("Phiên nhân viên không dùng được trang đơn thuê của khách", r.request.path == "/khach/dang-nhap")
+r = khoa.post("/khach/tai-khoan", action="profile", soDienThoai="0911222333", GPLX="790123456789", hanGPLX="2030-05-20")
+check("Không đổi sang số điện thoại của tài khoản khác", "tài khoản khác" in flashes(r.text), flashes(r.text))
+r = khoa.post("/khach/tai-khoan", action="password", mat_khau_cu="Khach@123", mat_khau_moi="Khoa@2027", nhap_lai="Khoa@2027")
+check("Khách đổi mật khẩu", "Đã đổi mật khẩu" in flashes(r.text), flashes(r.text))
+r = khoa.post("/khach/dang-xuat")
+check("Đăng xuất quay về trang thuê xe", r.request.path == "/khach" and "Đăng ký" in r.text)
+
 print(f"\nTỔNG KẾT: {ok + fail} phép kiểm tra, {ok} đạt, {fail} trượt.")
 sys.exit(0 if fail == 0 else 1)

@@ -17,6 +17,10 @@ class HopDongDAO:
         return D.truyVan(f"SELECT {self._COT} FROM HOPDONG WHERE trangThai = %(tt)s ORDER BY ngayNhan",
                          HopDongDTO, tt=trangThai)
 
+    def getByKhachHang(self, maKhachHang):
+        return D.truyVan(f"SELECT {self._COT} FROM HOPDONG WHERE maKhachHang = %(kh)s ORDER BY ngayLap DESC",
+                         HopDongDTO, kh=maKhachHang)
+
     def getChoQuyetToan(self):
         """Hợp đồng "Chưa thanh lý" đã có biên bản nhận trả: danh sách chờ quyết toán của Kế toán."""
         return D.truyVan(f"""SELECT {self._COT} FROM HOPDONG h WHERE h.trangThai = %(tt)s

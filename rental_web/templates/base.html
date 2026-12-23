@@ -20,7 +20,7 @@
       <span class="nav-label">Nghiệp vụ</span>
       {% for endpoint, label, glyph in nav %}
       <a href="{{ url_for(endpoint) }}" class="nav-link {{ 'active' if request.endpoint == endpoint }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>
-        {{ icon(glyph, 19) }} <span>{{ label }}</span>{% if request.endpoint == endpoint %}<span class="active-dot"></span>{% endif %}
+        {{ icon(glyph, 19) }} <span>{{ label }}</span>{% if endpoint == 'booking' and pending_requests %}<span class="nav-count" title="Yêu cầu đặt xe chờ duyệt">{{ pending_requests }}</span>{% endif %}{% if request.endpoint == endpoint %}<span class="active-dot"></span>{% endif %}
       </a>
       {% endfor %}
     </nav>

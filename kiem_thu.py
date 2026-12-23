@@ -429,6 +429,90 @@ def chayKichBan():
     kiem("Hoàn xong thì hợp đồng đã hủy rời khỏi danh sách",
          all(hd.maHopDong != maHd3 for hd, _ in ttBUS.layHopDongHuyConCoc()))
 
+    kichBanKhachHang(pdBUS, hdBUS, NV, KT)
+
+
+def kichBanKhachHang(pdBUS, hdBUS, NV, KT):
+    """KB13: trang khách hàng - đăng ký, đăng nhập, gửi, hủy yêu cầu đặt xe; nhân viên duyệt, từ chối."""
+    nhom("KB13 - UC14 - UC17 Tài khoản khách hàng và yêu cầu đặt xe trực tuyến")
+    datGio(T(29, 12, 9))
+    khBUS, pdDAO = KhachHangBUS(), PhieuDatXeDAO()
+
+    def moi(cccd="079299123456", sdt="0911222333", han=date(2031, 1, 1)):
+        return KhachHangDTO(hoTen="Lâm Gia Huy", CCCD=cccd, soDienThoai=sdt, GPLX="799123123123", hanGPLX=han)
+
+    tuChoi("Mật khẩu nhập lại không khớp", khBUS.dangKy(moi(), "Huy@2026", "Huy@2027"))
+    tuChoi("Mật khẩu dưới 6 ký tự", khBUS.dangKy(moi(), "abc", "abc"))
+    tuChoi("CCCD không đủ 12 chữ số", khBUS.dangKy(moi(cccd="0792"), "Huy@2026", "Huy@2026"))
+    tuChoi("GPLX đã hết hạn", khBUS.dangKy(moi(han=date(2026, 12, 1)), "Huy@2026", "Huy@2026"))
+    dk = khBUS.dangKy(moi(), "Huy@2026", "Huy@2026")
+    dat("Khách mới tự đăng ký tài khoản", dk)
+    kiem("Kết quả đăng ký không mang chuỗi băm mật khẩu", dk.thanhCong and dk.duLieu.matKhauHash is None)
+    HUY = dk.duLieu.maKhachHang
+    tuChoi("Đăng ký lại cùng CCCD", khBUS.dangKy(moi(), "Huy@2026", "Huy@2026"))
+    tuChoi("Đăng ký CCCD khác nhưng trùng số điện thoại đã có tài khoản",
+           khBUS.dangKy(moi(cccd="079299654321"), "Huy@2026", "Huy@2026"))
+    cuKhoa = khBUS.timTheoCCCD("079203004567")
+    tuChoi("Hồ sơ lập tại quầy: số điện thoại không khớp thì không gắn tài khoản",
+           khBUS.dangKy(KhachHangDTO(hoTen="Trần Minh Khoa", CCCD="079203004567", soDienThoai="0900000000",
+                                     GPLX="790123456789", hanGPLX=date(2030, 5, 20)), "Khoa@123", "Khoa@123"))
+    dkKhoa = khBUS.dangKy(khoa(), "Khoa@123", "Khoa@123")
+    dat("Hồ sơ lập tại quầy được gắn tài khoản khi CCCD và số điện thoại khớp", dkKhoa)
+    kiem("Tài khoản dùng lại đúng mã khách hàng cũ", dkKhoa.thanhCong and dkKhoa.duLieu.maKhachHang == cuKhoa.maKhachHang)
+    KHOA = cuKhoa.maKhachHang
+    dat("Đăng nhập bằng số điện thoại", khBUS.dangNhap("0911222333", "Huy@2026"))
+    tuChoi("Đăng nhập sai mật khẩu", khBUS.dangNhap("0911222333", "sai-mat-khau"))
+    tuChoi("Nhân viên không được gán số điện thoại đã dùng cho tài khoản khác",
+           khBUS.luuKhachHang(KhachHangDTO(hoTen="Khách quầy", CCCD="079288111222", soDienThoai="0911222333",
+                                           GPLX="791111111111", hanGPLX=date(2030, 1, 1)), NV))
+
+    n1, t1 = datetime(2027, 1, 5, 8), datetime(2027, 1, 7, 8)
+    tuChoi("Không gửi yêu cầu cho thời điểm đã qua",
+           pdBUS.guiYeuCauDat(HUY, "XE014", T(28, 12, 8), T(30, 12, 8)))
+    yc1 = pdBUS.guiYeuCauDat(HUY, "XE014", n1, t1)
+    dat("Khách gửi yêu cầu đặt XE014", yc1)
+    p1 = pdDAO.getById(yc1.duLieu)
+    kiem('Yêu cầu ở trạng thái "Chờ xác nhận", chưa có nhân viên tiếp nhận',
+         p1.trangThai == TrangThaiPhieuDat.ChoXacNhan and p1.maNhanVienTiepNhan is None)
+    kt = pdBUS.kiemTraXeTrong("Hatchback", datetime(2027, 1, 6, 8), datetime(2027, 1, 8, 8))
+    kiem("Yêu cầu chờ duyệt giữ lịch: XE014 không còn trống", all(x.maXe != "XE014" for x in kt.duLieu.xeDapUng))
+    tuChoi("Khách khác gửi yêu cầu trùng lịch XE014",
+           pdBUS.guiYeuCauDat(KHOA, "XE014", datetime(2027, 1, 6, 8), datetime(2027, 1, 8, 8)))
+    tuChoi("Nhân viên lập phiếu trùng lịch với yêu cầu đang chờ",
+           pdBUS.lapPhieuDat(khoa(), "XE014", datetime(2027, 1, 6, 8), datetime(2027, 1, 8, 8), NV))
+    tuChoi("Khách không hủy được yêu cầu của người khác", pdBUS.huyYeuCau(yc1.duLieu, KHOA))
+    dat("Khách hủy yêu cầu của mình", pdBUS.huyYeuCau(yc1.duLieu, HUY))
+    kiem("Yêu cầu đã hủy giải phóng lịch", pdDAO.demLichTrung("XE014", n1, t1) == 0)
+
+    ds = [pdBUS.guiYeuCauDat(HUY, "XE014", datetime(2027, 1, d, 8), datetime(2027, 1, d + 1, 8)) for d in (10, 12, 14)]
+    kiem("Gửi được 3 yêu cầu chờ xác nhận", all(k.thanhCong for k in ds), [k.thongBao for k in ds])
+    tuChoi("Yêu cầu thứ tư khi còn 3 yêu cầu chờ bị từ chối",
+           pdBUS.guiYeuCauDat(HUY, "XE014", datetime(2027, 1, 16, 8), datetime(2027, 1, 17, 8)))
+    kiem("Danh sách chờ duyệt có đủ 3 yêu cầu theo thứ tự gửi",
+         [p.maPhieuDat for p in pdBUS.layYeuCauChoXacNhan()] == [k.duLieu for k in ds])
+    tuChoi("Kế toán không được duyệt yêu cầu", pdBUS.duyetYeuCau(ds[0].duLieu, KT))
+    dat("Nhân viên cho thuê xác nhận yêu cầu", pdBUS.duyetYeuCau(ds[0].duLieu, NV))
+    p2 = pdDAO.getById(ds[0].duLieu)
+    kiem("Phiếu chuyển Đã xác nhận và ghi nhân viên tiếp nhận",
+         p2.trangThai == TrangThaiPhieuDat.DaXacNhan and p2.maNhanVienTiepNhan == NV.maNhanVien)
+    dat("Phiếu đã duyệt dùng được để lập hợp đồng", hdBUS.layThongTinPhieuDat(ds[0].duLieu))
+    tuChoi("Khách không tự hủy phiếu đã được xác nhận", pdBUS.huyYeuCau(ds[0].duLieu, HUY))
+    tuChoi("Từ chối phải có lý do", pdBUS.tuChoiYeuCau(ds[1].duLieu, "  ", NV))
+    dat("Nhân viên từ chối yêu cầu kèm lý do", pdBUS.tuChoiYeuCau(ds[1].duLieu, "Xe phải bảo dưỡng định kỳ", NV))
+    p3 = pdDAO.getById(ds[1].duLieu)
+    kiem("Phiếu bị từ chối lưu lý do để khách xem",
+         p3.trangThai == TrangThaiPhieuDat.BiTuChoi and p3.ghiChu == "Xe phải bảo dưỡng định kỳ")
+    tuChoi("Không duyệt lại yêu cầu đã bị từ chối", pdBUS.duyetYeuCau(ds[1].duLieu, NV))
+    kiem("Khách xem được toàn bộ phiếu của mình", len(pdBUS.layPhieuDatCuaKhach(HUY)) == 4)
+    kiem("CSDL chặn phiếu Đã xác nhận thiếu nhân viên tiếp nhận",
+         biChan(lambda: DataProvider.thucThi(
+             "UPDATE PHIEUDATXE SET maNhanVienTiepNhan = NULL WHERE maPhieuDat = %(ma)s", ma=ds[0].duLieu)))
+    dat("Khách đổi mật khẩu", khBUS.doiMatKhau(HUY, "Huy@2026", "Huy@2027", "Huy@2027"))
+    dat("Đăng nhập bằng mật khẩu mới", khBUS.dangNhap("0911222333", "Huy@2027"))
+    tuChoi("Khách cập nhật số điện thoại trùng tài khoản khác",
+           khBUS.capNhatThongTin(HUY, "0912345678", "799123123123", date(2031, 1, 1)))
+    dat("Khách gia hạn giấy phép lái xe", khBUS.capNhatThongTin(HUY, "0911222333", "799123123123", date(2033, 1, 1)))
+
 
 def biChan(hanhDong):
     """True nếu MySQL từ chối thao tác ghi (vi phạm ràng buộc hoặc trigger)."""

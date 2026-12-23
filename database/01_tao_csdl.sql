@@ -22,6 +22,9 @@ CREATE TABLE KHACHHANG (
     soDienThoai  VARCHAR(15)   NOT NULL,
     GPLX         VARCHAR(20)   NOT NULL,
     hanGPLX      DATE          NOT NULL,
+    /* Mật khẩu tài khoản trên trang khách hàng; NULL khi khách chỉ được nhân viên
+       lập hồ sơ tại quầy và chưa đăng ký tài khoản. Đăng nhập bằng số điện thoại. */
+    matKhauHash  VARCHAR(200)  NULL,
     CONSTRAINT PK_KHACHHANG PRIMARY KEY (maKhachHang),
     CONSTRAINT UQ_KHACHHANG_CCCD UNIQUE (CCCD),
     CONSTRAINT CK_KHACHHANG_CCCD CHECK (CCCD REGEXP '^[0-9]{12}$')
@@ -59,16 +62,22 @@ CREATE TABLE PHIEUDATXE (
     maPhieuDat          VARCHAR(10)  NOT NULL,
     maKhachHang         VARCHAR(10)  NOT NULL,
     maXe                VARCHAR(10)  NOT NULL,
-    maNhanVienTiepNhan  VARCHAR(10)  NOT NULL,
+    /* NULL khi phiếu do khách gửi qua trang khách hàng và chưa được nhân viên duyệt */
+    maNhanVienTiepNhan  VARCHAR(10)  NULL,
     thoiGianNhanDuKien  DATETIME     NOT NULL,
     thoiGianTraDuKien   DATETIME     NOT NULL,
     ngayDat             DATETIME     NOT NULL,
     trangThai           VARCHAR(30)  NOT NULL,
+    ghiChu              VARCHAR(300) NULL,
     CONSTRAINT PK_PHIEUDATXE PRIMARY KEY (maPhieuDat),
     CONSTRAINT FK_PHIEUDATXE_KH FOREIGN KEY (maKhachHang) REFERENCES KHACHHANG (maKhachHang),
     CONSTRAINT FK_PHIEUDATXE_XE FOREIGN KEY (maXe) REFERENCES XE (maXe),
     CONSTRAINT FK_PHIEUDATXE_NV FOREIGN KEY (maNhanVienTiepNhan) REFERENCES NHANVIEN (maNhanVien),
-    CONSTRAINT CK_PHIEUDATXE_TRANGTHAI CHECK (trangThai IN ('Đã xác nhận', 'Đã lập hợp đồng', 'Đã hủy')),
+    CONSTRAINT CK_PHIEUDATXE_TRANGTHAI CHECK (trangThai IN ('Chờ xác nhận', 'Đã xác nhận', 'Đã lập hợp đồng',
+                                                            'Đã hủy', 'Bị từ chối')),
+    /* Phiếu đã xác nhận hoặc đã lập hợp đồng phải có nhân viên tiếp nhận */
+    CONSTRAINT CK_PHIEUDATXE_NHANVIEN CHECK (maNhanVienTiepNhan IS NOT NULL
+                                             OR trangThai IN ('Chờ xác nhận', 'Đã hủy', 'Bị từ chối')),
     CONSTRAINT CK_PHIEUDATXE_THOIGIAN CHECK (thoiGianTraDuKien > thoiGianNhanDuKien),
     INDEX IX_PHIEUDATXE_LICH (maXe, trangThai, thoiGianNhanDuKien, thoiGianTraDuKien)
 ) ENGINE = InnoDB;

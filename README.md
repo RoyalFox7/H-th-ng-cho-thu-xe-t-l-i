@@ -41,13 +41,13 @@ Có thể tạo CSDL bằng MySQL Workbench thay cho lệnh trên: chạy lần 
 .\.venv\Scripts\python.exe app.py
 ```
 
-Lần chạy đầu, ứng dụng tạo tệp `.secret_key` để giữ phiên đăng nhập qua các lần khởi động lại (tệp này cũng không đưa lên GitHub). Ứng dụng kiểm tra kết nối và các bảng trước khi mở [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Nhấn **Ctrl+C** trong Terminal để dừng ứng dụng. Kết nối MySQL được đọc từ `ketnoi.json` của máy chạy.
+Lần chạy đầu, ứng dụng tạo tệp `.secret_key` để giữ phiên đăng nhập qua các lần khởi động lại (tệp này cũng không đưa lên GitHub). Ứng dụng kiểm tra kết nối và các bảng trước khi mở [http://127.0.0.1:8000/](http://127.0.0.1:8000/) (trang đăng nhập nhân viên). Trang dành cho khách hàng ở [http://127.0.0.1:8000/khach](http://127.0.0.1:8000/khach). Nhấn **Ctrl+C** trong Terminal để dừng ứng dụng. Kết nối MySQL được đọc từ `ketnoi.json` của máy chạy.
 
 ## Dữ liệu mẫu và tài khoản
 
 `database/02_du_lieu_mau.sql` nạp 10 nhân viên, 40 xe (Sedan, SUV, MPV, Hatchback, bán tải, xe điện, xe 16 chỗ; 4 xe đang ở tình trạng "Cần sửa chữa / Bảo dưỡng") và 25 khách hàng. Khách hàng Tô Hữu Nghĩa (CCCD `079095133445`) có giấy phép lái xe đã hết hạn, dùng để thử trường hợp hồ sơ không hợp lệ khi đặt xe.
 
-Tất cả tài khoản dùng mật khẩu `Abc@123`.
+Tất cả tài khoản nhân viên dùng mật khẩu `Abc@123`.
 
 | Vai trò | Tài khoản | Chức năng |
 | --- | --- | --- |
@@ -55,8 +55,11 @@ Tất cả tài khoản dùng mật khẩu `Abc@123`.
 | Nhân viên cho thuê | `nhanvien`, `nhanvien2` … `nhanvien5` | Đặt xe, lập hợp đồng, bàn giao và nhận trả xe |
 | Kế toán | `ketoan`, `ketoan2`, `ketoan3` | Thu cọc, thanh toán, hoàn cọc, công nợ và thanh lý |
 
+Trang khách hàng đăng nhập bằng số điện thoại. Ba khách hàng mẫu đã có tài khoản, mật khẩu `Khach@123`: Trần Minh Khoa (`0912345678`), Nguyễn Văn An (`0987654321`), Võ Thị Mai (`0933111222`). Các khách hàng còn lại chỉ có hồ sơ tại quầy; họ có thể tự đăng ký bằng đúng CCCD và số điện thoại trong hồ sơ để dùng lại hồ sơ cũ.
+
 ## Luồng demo theo vai trò
 
+0. **Khách hàng** vào `/khach`, tìm xe trống theo loại xe và thời gian, đăng nhập (hoặc đăng ký) rồi gửi yêu cầu đặt xe. Yêu cầu ở trạng thái "Chờ xác nhận" và giữ lịch xe; khách có thể hủy khi cửa hàng chưa xác nhận. **Nhân viên cho thuê** thấy yêu cầu ở đầu trang Đặt xe (menu hiện số yêu cầu chờ), xác nhận hoặc từ chối kèm lý do. Phiếu đã xác nhận được xử lý tiếp như các bước dưới; khách theo dõi trạng thái, hợp đồng, quyết toán và hóa đơn ở trang "Đơn thuê của tôi".
 1. **Quản lý** lọc hoặc mở chi tiết xe trong danh sách.
 2. **Nhân viên cho thuê** tra CCCD mẫu `079203004567`, kiểm tra lịch xe trống, lập phiếu và lưu hợp đồng nháp.
 3. **Kế toán** chọn hợp đồng nháp và ghi nhận tiền cọc. **Nhân viên cho thuê** hoàn tất hợp đồng, lập biên bản bàn giao và nhận trả xe, ghi nhận phát sinh nếu có.
@@ -72,7 +75,7 @@ Từ Terminal tại thư mục dự án:
 .\.venv\Scripts\python.exe kiem_thu_web.py
 ```
 
-`kiem_thu.py` gồm 120 phép kiểm tra theo 12 kịch bản. `kiem_thu_web.py` đi trọn các màn hình web bằng Flask test client (23 phép kiểm tra) trên CSDL riêng `thuexetulai_kiemthu_web`. `kiem_thu.py` và `kiem_thu_dong_thoi.py` dùng CSDL kiểm thử riêng `thuexetulai_kiemthu`. Chạy `kiem_thu.py` trước để tạo dữ liệu cần cho kiểm thử đồng thời. Tài khoản MySQL dùng cho kiểm thử cần quyền tạo và xóa CSDL kiểm thử.
+`kiem_thu.py` gồm 161 phép kiểm tra theo 13 kịch bản. `kiem_thu_web.py` đi trọn các màn hình web của nhân viên và khách hàng bằng Flask test client (47 phép kiểm tra) trên CSDL riêng `thuexetulai_kiemthu_web`. `kiem_thu.py` và `kiem_thu_dong_thoi.py` dùng CSDL kiểm thử riêng `thuexetulai_kiemthu`. Chạy `kiem_thu.py` trước để tạo dữ liệu cần cho kiểm thử đồng thời. Tài khoản MySQL dùng cho kiểm thử cần quyền tạo và xóa CSDL kiểm thử.
 
 ## Một số quy tắc nghiệp vụ cần lưu ý khi demo
 
@@ -81,3 +84,5 @@ Từ Terminal tại thư mục dự án:
 - Khi còn khoản phát sinh "Chờ xác nhận", Kế toán chưa thể hoàn cọc. Cần xác nhận các khoản này ở màn hình Giao nhận xe trước.
 - Hợp đồng bị hủy sau khi đã thu cọc xuất hiện ở mục "Tiền cọc của hợp đồng đã hủy" trên màn hình Thanh toán để Kế toán hoàn cọc theo điều khoản.
 - Khi nhận trả trễ hạn, bấm "Đối chiếu hiện trạng" để hệ thống tính số giờ trễ, sau đó dùng nút "Thêm phí trả trễ" để ghi khoản phí theo điều khoản hợp đồng.
+- Mỗi khách hàng có tối đa 3 yêu cầu đặt xe "Chờ xác nhận" cùng lúc. Yêu cầu chờ duyệt giữ lịch xe như phiếu đã xác nhận, nên nhân viên duyệt nhanh hoặc từ chối để trả lịch cho khách khác.
+- Từ chối yêu cầu phải ghi lý do; khách xem lý do ở trang "Đơn thuê của tôi". Khách chỉ tự hủy được yêu cầu đang chờ, phiếu đã xác nhận phải liên hệ cửa hàng.
