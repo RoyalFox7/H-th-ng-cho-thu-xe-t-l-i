@@ -103,6 +103,9 @@ class ThanhToanBUS:
         loi = kiemTraPhuongThuc(phuongThuc)
         if loi:
             return KetQuaXuLy.loi(loi)
+        if kt.duLieu.soKhoanChoXacNhan > 0:
+            return KetQuaXuLy.loi("Còn khoản phát sinh chờ xác nhận; hãy chốt các khoản này trước khi hoàn cọc "
+                                  "để không hoàn thừa tiền cọc.")
         soTien = Decimal(soTien)
         if soTien <= 0:
             return KetQuaXuLy.loi("Số tiền hoàn phải lớn hơn 0.")
@@ -190,6 +193,54 @@ class ThanhToanBUS:
                 self.congNoDAO.capNhat(cn.maCongNo, cn.soTienConNo, TrangThaiCongNo.DaThanhToan)
             gd.hoanTat()
         return KetQuaXuLy.dat(f"Đã lập hóa đơn {ma}, hợp đồng {maHopDong} đã thanh lý.", ma)
+
+    # ------------------------------------------------------------ hợp đồng đã hủy còn tiền cọc
+    def tinhCocHopDongHuy(self, maHopDong):
+        """Tiền cọc của hợp đồng "Đã hủy": đã thu, đã hoàn, đang chờ xử lý và phần còn lại."""
+        ds = self.giaoDichDAO.getByHopDong(maHopDong)
+
+        def tong(loai, tt):
+            return sum((g.soTien for g in ds if g.loaiGiaoDich == loai and g.trangThai == tt), Decimal(0))
+
+        daThu = tong(LoaiGiaoDich.ThuCoc, TrangThaiGiaoDich.DaXacNhan)
+        daHoan = tong(LoaiGiaoDich.HoanTraTienCoc, TrangThaiGiaoDich.DaXacNhan)
+        choXuLy = tong(LoaiGiaoDich.HoanTraTienCoc, TrangThaiGiaoDich.ChoXuLy)
+        return dict(daThu=daThu, daHoan=daHoan, choXuLy=choXuLy, conLai=max(Decimal(0), daThu - daHoan - choXuLy))
+
+    def layHopDongHuyConCoc(self):
+        """Hợp đồng "Đã hủy" mà tiền cọc chưa hoàn hết hoặc còn khoản hoàn đang chờ xử lý."""
+        kq = []
+        for hd in self.hopDongDAO.getTheoTrangThai(TrangThaiHopDong.DaHuy):
+            coc = self.tinhCocHopDongHuy(hd.maHopDong)
+            if coc["conLai"] > 0 or coc["choXuLy"] > 0:
+                kq.append((hd, coc))
+        return kq
+
+    def hoanCocHopDongHuy(self, maHopDong, soTien, phuongThuc, thanhCong, nguoiThucHien):
+        """Hoàn tiền cọc cho hợp đồng đã hủy (luồng A3 của UC04). Số tiền hoàn do Kế toán xác định
+        theo điều khoản hợp đồng, không vượt quá phần cọc còn lại."""
+        loi = PhanQuyen.kiemTra(nguoiThucHien, VaiTro.KeToan)
+        if loi:
+            return KetQuaXuLy.loi(loi)
+        hd = self.hopDongDAO.getById(maHopDong)
+        if hd is None or hd.trangThai != TrangThaiHopDong.DaHuy:
+            return KetQuaXuLy.loi('Chỉ dùng chức năng này cho hợp đồng ở trạng thái "Đã hủy".')
+        loi = kiemTraPhuongThuc(phuongThuc)
+        if loi:
+            return KetQuaXuLy.loi(loi)
+        soTien = Decimal(soTien)
+        conLai = self.tinhCocHopDongHuy(maHopDong)["conLai"]
+        if soTien <= 0:
+            return KetQuaXuLy.loi("Số tiền hoàn phải lớn hơn 0.")
+        if soTien > conLai:
+            return KetQuaXuLy.loi(f"Số tiền hoàn vượt quá tiền cọc còn lại ({tien(conLai)}đ).")
+        gd = GiaoDichThanhToanDTO(
+            maHopDong=maHopDong, maNhanVien=nguoiThucHien.maNhanVien, loaiGiaoDich=LoaiGiaoDich.HoanTraTienCoc,
+            soTien=soTien, thoiDiem=ThoiGianHeThong.now(), phuongThuc=phuongThuc,
+            trangThai=TrangThaiGiaoDich.DaXacNhan if thanhCong else TrangThaiGiaoDich.ChoXuLy)
+        self.giaoDichDAO.insert(gd)
+        return KetQuaXuLy.dat(f"Đã hoàn {tien(soTien)}đ tiền cọc của hợp đồng {maHopDong}." if thanhCong else
+                              'Khoản hoàn cọc đang ở trạng thái "Chờ xử lý".', gd.maGiaoDich)
 
     def layHoaDon(self, maHopDong):
         return self.hoaDonDAO.getByHopDong(maHopDong)

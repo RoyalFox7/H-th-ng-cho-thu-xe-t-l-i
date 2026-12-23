@@ -241,6 +241,7 @@ def chayKichBan():
          pdDAO.demLichTrung("XE012", T(16, 12, 8), T(17, 12, 8)) == 1)
 
     nhom("KB06 - UC06 Bàn giao xe")
+    datGio(T(15, 12, 8, 5))
     def bbGiaoMoi():
         return BienBanGiaoNhanDTO(maHopDong=maHd, thoiGian=T(15, 12, 8, 5), soKm=45120, mucNhienLieuPin=Decimal(100),
                                   tinhTrangXe="Không trầy xước",
@@ -377,6 +378,56 @@ def chayKichBan():
              maHopDong="HD9999", maPhieuDat=pd3.duLieu, maKhachHang=hd3.maKhachHang, maXe="XE010",
              maNhanVienLap="NV002", ngayLap=T(23, 12, 9), ngayNhan=T(26, 12, 8), ngayTra=T(27, 12, 8),
              donGia=Decimal(1400000), tienCoc=Decimal(0), trangThai=TrangThaiHopDong.Nhap))))
+
+
+    nhom("KB12 - Ràng buộc bổ sung: tiền cọc, thời điểm bàn giao, hoàn cọc")
+    datGio(T(24, 12, 9))
+    pd4 = pdBUS.lapPhieuDat(khKhac, "XE014", T(26, 12, 8), T(28, 12, 8), NV)
+    dat("Lập phiếu đặt XE014 (26/12 - 28/12)", pd4)
+    hd4 = hdBUS.layThongTinPhieuDat(pd4.duLieu).duLieu
+    hd4.dieuKhoan, hd4.tienCoc = "Theo mẫu hợp đồng của đơn vị.", Decimal(0)
+    tuChoi("Lưu nháp hợp đồng với tiền cọc 0đ", hdBUS.luuBanNhap(hd4, NV))
+    hd4.tienCoc = Decimal(2000000)
+    luu4 = hdBUS.luuBanNhap(hd4, NV)
+    dat("Lưu nháp với tiền cọc 2.000.000đ", luu4)
+    maHd4 = luu4.duLieu
+    gdBUS.ghiNhanThuCoc(maHd4, 2000000, TM, KT)
+    dat("Kích hoạt hợp đồng XE014", hdBUS.hoanTatHopDong(maHd4, True, NV))
+
+    def bbGiao4(luc):
+        return BienBanGiaoNhanDTO(maHopDong=maHd4, thoiGian=luc, soKm=8000, mucNhienLieuPin=Decimal(100),
+                                  tinhTrangXe="Bình thường", giayToPhuKien="Đủ")
+    datGio(T(25, 12, 8))
+    tuChoi("Bàn giao sớm một ngày so với giờ nhận trong hợp đồng", bbBUS.lapBienBanBanGiao(bbGiao4(T(25, 12, 8)), NV))
+    tuChoi("Thời điểm biên bản ở tương lai", bbBUS.lapBienBanBanGiao(bbGiao4(T(26, 12, 8)), NV))
+    datGio(T(26, 12, 7, 30))
+    dat("Bàn giao sớm 30 phút được chấp nhận", bbBUS.lapBienBanBanGiao(bbGiao4(T(26, 12, 7, 30)), NV))
+
+    datGio(T(28, 12, 8))
+    psX = psBUS.kiemTraPhatSinh(PhatSinhDTO(moTa="Bẩn nội thất", canCuTinhPhi="Phí vệ sinh, khách chưa đồng ý",
+                                            soTien=300000), False, NV).duLieu
+    dat("Nhận trả XE014 kèm 1 khoản chờ xác nhận", bbBUS.lapBienBanNhanTra(BienBanGiaoNhanDTO(
+        maHopDong=maHd4, thoiGian=T(28, 12, 8), soKm=8300, mucNhienLieuPin=Decimal(90), tinhTrangXe="Bẩn nội thất",
+        giayToPhuKien="Đủ"), [psX], TinhTrangXe.SanSang, NV))
+    tuChoi("Hoàn cọc khi còn khoản phát sinh chờ xác nhận", ttBUS.hoanTraCoc(maHd4, 2000000, TM, True, KT))
+    dat("Xác nhận phí vệ sinh 300.000đ", psBUS.xacNhanChiPhi(psX.maPhatSinh, 300000, NV))
+    q4 = ttBUS.tinhQuyetToan(maHd4).duLieu
+    kiem("Cọc còn phải hoàn = 2.000.000 - 300.000 = 1.700.000đ", q4.conPhaiHoan == 1700000, tien(q4.conPhaiHoan))
+    dat("Hoàn cọc 1.700.000đ sau khi chốt phát sinh", ttBUS.hoanTraCoc(maHd4, 1700000, TM, True, KT))
+
+    huy = dict((hd.maHopDong, coc) for hd, coc in ttBUS.layHopDongHuyConCoc())
+    kiem("Hợp đồng đã hủy ở KB11 còn 500.000đ tiền cọc chờ xử lý",
+         maHd3 in huy and huy[maHd3]["conLai"] == 500000, huy.get(maHd3))
+    tuChoi("Nhân viên cho thuê không được hoàn cọc", ttBUS.hoanCocHopDongHuy(maHd3, 500000, TM, True, NV))
+    tuChoi("Hoàn vượt tiền cọc còn lại", ttBUS.hoanCocHopDongHuy(maHd3, 600000, TM, True, KT))
+    tuChoi("Không dùng cho hợp đồng chưa bị hủy", ttBUS.hoanCocHopDongHuy(maHd4, 100000, TM, True, KT))
+    hoan3 = ttBUS.hoanCocHopDongHuy(maHd3, 500000, CK, False, KT)
+    dat('Hoàn cọc hợp đồng đã hủy, chuyển khoản lưu "Chờ xử lý"', hoan3)
+    kiem("Khoản chờ xử lý vẫn được theo dõi",
+         any(hd.maHopDong == maHd3 for hd, _ in ttBUS.layHopDongHuyConCoc()))
+    dat("Xác nhận đã chuyển khoản hoàn cọc", ttBUS.xacNhanHoanCoc(hoan3.duLieu, KT))
+    kiem("Hoàn xong thì hợp đồng đã hủy rời khỏi danh sách",
+         all(hd.maHopDong != maHd3 for hd, _ in ttBUS.layHopDongHuyConCoc()))
 
 
 def biChan(hanhDong):

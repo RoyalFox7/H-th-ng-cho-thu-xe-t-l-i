@@ -100,9 +100,13 @@ if (feeDialog && feeRows && feeTemplate) {
     feeTotals.querySelector("[data-fee-pending]").textContent = feeMoney(pending);
   }
 
-  function openFee(row) {
+  function openFee(row, preset) {
     editing = row;
     feeForm.reset();
+    if (preset) {
+      if (preset.moTa) feeForm.elements.namedItem("mo_ta").value = preset.moTa;
+      if (preset.canCu) feeForm.elements.namedItem("can_cu").value = preset.canCu;
+    }
     if (row) {
       for (const name of names) {
         feeForm.elements.namedItem(name).value = row.querySelector(`[name=${name}]`).value;
@@ -113,7 +117,9 @@ if (feeDialog && feeRows && feeTemplate) {
     feeDialog.showModal();
   }
 
-  document.querySelector("[data-add-fee]").addEventListener("click", () => openFee(null));
+  document.querySelectorAll("[data-add-fee]").forEach((button) => {
+    button.addEventListener("click", () => openFee(null, button.dataset));
+  });
   feeDialog.querySelectorAll("[data-close-fee]").forEach((button) => {
     button.addEventListener("click", () => feeDialog.close());
   });

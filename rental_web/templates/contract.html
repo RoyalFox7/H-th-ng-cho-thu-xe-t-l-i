@@ -72,7 +72,7 @@
         <label>Nhận dự kiến<input name="nhan" type="datetime-local" step="1" value="{{ iso(hd.ngayNhan) }}" required {% if not editable %}readonly{% endif %}></label>
         <label>Trả dự kiến<input name="tra" type="datetime-local" step="1" value="{{ iso(hd.ngayTra) }}" required {% if not editable %}readonly{% endif %}></label>
         <label>Đơn giá/ngày (₫)<input name="don_gia" inputmode="decimal" value="{{ plain(hd.donGia) }}" required {% if not editable %}readonly{% endif %}></label>
-        <label>Tiền cọc yêu cầu (₫)<input name="tien_coc" inputmode="decimal" value="{{ plain(hd.tienCoc) }}" required {% if not editable %}readonly{% endif %}></label>
+        <label>Tiền cọc yêu cầu (₫)<input name="tien_coc" inputmode="decimal" value="{{ plain(hd.tienCoc) if hd.maHopDong else '' }}" placeholder="Nhập mức cọc" required {% if not editable %}readonly{% endif %}></label>
       </div>
       {% if editable %}<div class="info-band">{{ icon('calendar', 17) }} Hệ thống kiểm tra lại lịch xe khi bạn thay đổi ngày nhận hoặc trả.</div>{% endif %}
       <label>Điều khoản<textarea name="dieu_khoan" rows="6" {% if not editable %}readonly{% endif %}>{{ hd.dieuKhoan or '' }}</textarea></label>

@@ -1,10 +1,16 @@
 """Chức năng bàn giao / nhận trả xe (UC06, UC07, mục 3.5.4)."""
 import math
+from datetime import timedelta
 from decimal import Decimal
 
 from ..dao import DataProvider, HopDongDAO, KhachHangDAO, GiaoDichDAO, BienBanDAO, PhatSinhDAO, XeDAO
 from ..dto import VaiTro, TinhTrangXe, TrangThaiHopDong, LoaiBienBan, LoaiGiaoDich, TrangThaiPhatSinh
-from .ho_tro import KetQuaXuLy, PhanQuyen, tien, ngay
+from .ho_tro import KetQuaXuLy, PhanQuyen, ThoiGianHeThong, tien, ngay
+
+# Bàn giao sớm hơn giờ nhận trong hợp đồng tối đa 60 phút (thời gian chuẩn bị xe, làm thủ tục).
+BAN_GIAO_SOM_TOI_DA = timedelta(minutes=60)
+# Sai lệch đồng hồ cho phép khi kiểm tra thời điểm biên bản không ở tương lai.
+SAI_LECH_DONG_HO = timedelta(minutes=5)
 
 
 def _soGon(x):
@@ -31,6 +37,11 @@ class BienBanBUS:
             return KetQuaXuLy.loi("Hợp đồng chưa có hiệu lực hoặc đã kết thúc.")
         if self.bienBanDAO.getByHopDong(maHopDong, LoaiBienBan.BanGiao) is not None:
             return KetQuaXuLy.loi("Hợp đồng đã có biên bản bàn giao.")
+        if thoiDiemGiao < hd.ngayNhan - BAN_GIAO_SOM_TOI_DA:
+            return KetQuaXuLy.loi(f"Chưa đến giờ nhận xe theo hợp đồng ({hd.ngayNhan:%d/%m/%Y %H:%M}); "
+                                  "chỉ được bàn giao sớm tối đa 60 phút.")
+        if thoiDiemGiao >= hd.ngayTra:
+            return KetQuaXuLy.loi("Thời điểm bàn giao đã qua thời gian trả xe của hợp đồng.")
         kh = self.khachHangDAO.getById(hd.maKhachHang)
         if ngay(kh.hanGPLX) < ngay(thoiDiemGiao):
             return KetQuaXuLy.loi("Giấy phép lái xe của khách đã hết hiệu lực.")
@@ -133,6 +144,8 @@ class BienBanBUS:
             return "Chưa chọn hợp đồng."
         if bb.thoiGian is None:
             return "Chưa nhập thời điểm."
+        if bb.thoiGian > ThoiGianHeThong.now() + SAI_LECH_DONG_HO:
+            return "Thời điểm lập biên bản không được ở tương lai."
         if bb.soKm < 0:
             return "Số km không hợp lệ."
         if not 0 <= bb.mucNhienLieuPin <= 100:

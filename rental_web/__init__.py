@@ -3,8 +3,10 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from functools import wraps
 import hmac
+import os
 import re
 import secrets
+from pathlib import Path
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from pymysql import MySQLError
@@ -16,11 +18,34 @@ from thuexetulai.bus import (
 from thuexetulai.dao import DataProvider
 from thuexetulai.dto import (
     BienBanGiaoNhanDTO, KhachHangDTO, LoaiGiaoDich, NhanVienDTO, PhatSinhDTO, PhuongThucThanhToan,
-    TinhTrangXe, TrangThaiGiaoDich, TrangThaiHopDong, TrangThaiPhatSinh, TrangThaiPhieuDat, VaiTro, XeDTO,
+    TinhTrangXe, TrangThaiGiaoDich, TrangThaiHopDong, TrangThaiPhatSinh, VaiTro, XeDTO,
 )
 
+
+
+def secret_key():
+    """Khóa ký phiên đăng nhập. Lấy từ biến môi trường THUEXE_SECRET_KEY, nếu không có thì đọc
+    (hoặc tạo lần đầu) tệp .secret_key ở thư mục dự án, để khởi động lại ứng dụng không làm mất phiên."""
+    key = os.environ.get("THUEXE_SECRET_KEY", "").strip()
+    if key:
+        return key
+    path = Path(__file__).resolve().parent.parent / ".secret_key"
+    try:
+        key = path.read_text(encoding="ascii").strip()
+        if key:
+            return key
+    except (OSError, UnicodeDecodeError):
+        pass
+    key = secrets.token_hex(32)
+    try:
+        path.write_text(key, encoding="ascii")
+    except OSError:
+        pass  # không ghi được thì dùng khóa tạm, phiên sẽ mất khi khởi động lại
+    return key
+
+
 app = Flask(__name__, instance_relative_config=True)
-app.config.update(SECRET_KEY=secrets.token_hex(32), SESSION_COOKIE_NAME="thuexe_session",
+app.config.update(SECRET_KEY=secret_key(), SESSION_COOKIE_NAME="thuexe_session",
                   SESSION_COOKIE_SAMESITE="Strict", MAX_CONTENT_LENGTH=256 * 1024)
 
 QL, NV, KT = VaiTro.QuanLy, VaiTro.NhanVienChoThue, VaiTro.KeToan
@@ -124,7 +149,7 @@ def authorize():
     if request.method == "POST":
         token = request.form.get("csrf", "")
         if not hmac.compare_digest(token.encode("utf-8"), session["csrf"].encode("ascii")):
-            abort(400)
+            abort(400, description="csrf")
 
 
 @app.context_processor
@@ -147,10 +172,11 @@ def database_error(error):
 @app.errorhandler(403)
 def request_error(error):
     messages = {
-        400: ("Phiên thao tác hết hiệu lực", "Tải lại trang trước khi gửi lại biểu mẫu."),
+        "csrf": ("Phiên thao tác hết hiệu lực", "Tải lại trang trước khi gửi lại biểu mẫu."),
+        400: ("Yêu cầu không hợp lệ", "Thao tác gửi lên không đúng với trang hiện tại. Tải lại trang rồi thử lại."),
         403: ("Chức năng giới hạn theo vai trò", "Bạn có thể mở các chức năng trong menu của tài khoản."),
     }
-    title, message = messages[error.code]
+    title, message = messages["csrf" if error.description == "csrf" else error.code]
     return render_template("error.html", title=title, message=message), error.code
 
 
@@ -231,7 +257,7 @@ def booking():
         flash("Phiếu đặt đã chọn không còn ở trạng thái Đã xác nhận.", "error")
         return redirect(url_for("booking"), code=303)
     kinds = sorted({xe.loaiXe for xe in fleet_bus.layDanhSachXe() if xe.loaiXe})
-    now = datetime.now().replace(second=0, microsecond=0) + timedelta(hours=1)
+    now = (datetime.now() + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
     values = {"loai": "", "nhan": iso(now), "tra": iso(now + timedelta(days=1))}
     if pd:
         customer = customers.layKhachHang(pd.maKhachHang)
@@ -412,6 +438,7 @@ def handover():
     draft_fees = []
     compared = end
     late = ""
+    late_hours = 0
     if request.method == "POST":
         fields = request.form
         draft_fees = list(zip(*(request.form.getlist(key) for key in ("mo_ta", "can_cu", "muc_phi", "anh", "xac_nhan"))))
@@ -444,14 +471,14 @@ def handover():
     report = end if tab == "return" else start
     if hd and start and compared:
         if compared.thoiGian > hd.ngayTra:
-            hours = records.tinhSoGioTre(chosen, compared.thoiGian)
-            late = f"Trả trễ {hours} giờ trở lên" if hours else "Trả trễ dưới 1 giờ"
+            late_hours = records.tinhSoGioTre(chosen, compared.thoiGian)
+            late = f"Trả trễ {late_hours} giờ" if late_hours else "Trả trễ dưới 1 giờ"
         else:
             late = "Trả đúng hạn"
     return render_template("handover.html", title="Bàn giao và nhận trả xe", chosen=chosen, hd=hd, tab=tab,
                            options=options, start=start, end=end, saved_fees=saved_fees, customer=customer,
                            xe=xe, report=report, now=iso(datetime.now().replace(second=0, microsecond=0)),
-                           fields=fields, draft_fees=draft_fees, compared=compared, late=late)
+                           fields=fields, draft_fees=draft_fees, compared=compared, late=late, late_hours=late_hours)
 
 
 @app.route("/thanh-toan", methods=["GET", "POST"])
@@ -473,9 +500,23 @@ def settlement():
             flash_result(kq)
         pending = [gd for gd in GiaoDichBUS().layGiaoDich(chosen)
                    if gd.loaiGiaoDich == LoaiGiaoDich.HoanTraTienCoc and gd.trangThai == TrangThaiGiaoDich.ChoXuLy]
+    cancelled = bus.layHopDongHuyConCoc()
+    cancelled_pending = [gd for item, _ in cancelled for gd in GiaoDichBUS().layGiaoDich(item.maHopDong)
+                         if gd.loaiGiaoDich == LoaiGiaoDich.HoanTraTienCoc and gd.trangThai == TrangThaiGiaoDich.ChoXuLy]
     if request.method == "POST":
-        required(hd and q, "Chọn hợp đồng đã nhận trả xe để xem quyết toán.")
         action = field("action")
+        if action == "refund_cancelled":
+            code = field("hop_dong_huy")
+            required(any(item.maHopDong == code for item, _ in cancelled), "Chọn hợp đồng đã hủy còn tiền cọc.")
+            flash_result(bus.hoanCocHopDongHuy(code, number(field("so_tien"), "Số tiền hoàn"),
+                                               field("phuong_thuc"), field("da_hoan") == "on", g.user))
+            return redirect(url_for("settlement", ma=chosen) + "#coc-hop-dong-huy", code=303)
+        if action == "confirm_cancelled":
+            code = field("giao_dich")
+            required(any(gd.maGiaoDich == code for gd in cancelled_pending), "Chọn khoản hoàn cọc đang chờ.")
+            flash_result(bus.xacNhanHoanCoc(code, g.user))
+            return redirect(url_for("settlement", ma=chosen) + "#coc-hop-dong-huy", code=303)
+        required(hd and q, "Chọn hợp đồng đã nhận trả xe để xem quyết toán.")
         if action == "pay":
             result = bus.ghiNhanThanhToan(chosen, number(field("so_tien"), "Số tiền"),
                                          field("phuong_thuc"), g.user)
@@ -501,7 +542,8 @@ def settlement():
     customer = KhachHangBUS().layKhachHang(hd.maKhachHang) if hd else None
     return render_template("settlement.html", title="Thanh toán và quyết toán", hd=hd, q=q, pending=pending,
                            choices=choices, chosen=chosen, debts=bus.layCongNoConNo(),
-                           invoice=invoice, customer=customer)
+                           invoice=invoice, customer=customer, cancelled=cancelled,
+                           cancelled_pending=cancelled_pending)
 
 
 def configure_database():

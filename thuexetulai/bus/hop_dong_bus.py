@@ -51,8 +51,8 @@ class HopDongBUS:
             return KetQuaXuLy.loi("Ngày trả phải sau ngày nhận.")
         if hd.donGia <= 0:
             return KetQuaXuLy.loi("Đơn giá phải lớn hơn 0.")
-        if hd.tienCoc < 0:
-            return KetQuaXuLy.loi("Tiền cọc không được âm.")
+        if hd.tienCoc <= 0:
+            return KetQuaXuLy.loi("Tiền cọc yêu cầu phải lớn hơn 0.")
         if hd.ngayNhan != pd.thoiGianNhanDuKien or hd.ngayTra != pd.thoiGianTraDuKien:
             # thời gian thay đổi so với phiếu đặt: kiểm tra lại lịch, bỏ qua chính phiếu này
             if self.phieuDatXeDAO.demLichTrung(hd.maXe, hd.ngayNhan, hd.ngayTra, boQuaPhieuDat=pd.maPhieuDat) > 0:

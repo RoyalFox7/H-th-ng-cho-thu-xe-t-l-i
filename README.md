@@ -31,7 +31,9 @@ py -m venv .venv
 
 Lệnh khởi tạo yêu cầu tên CSDL mới. Để giữ dữ liệu đã có, chép `ketnoi.json` từ dự án trước và chạy `app.py --check-db` thay cho bước khởi tạo. Muốn tạo một CSDL demo riêng trên cùng máy, đổi giá trị `database` trong cấu hình, ví dụ `thuexetulai_demo`, rồi chạy lệnh khởi tạo.
 
-Các tệp `database/01_tao_csdl.sql` và `database/02_du_lieu_mau.sql` có thể mở trong MySQL Workbench nếu cần xem hoặc chạy từng script khi thiết lập CSDL mới.
+Có thể tạo CSDL bằng MySQL Workbench thay cho lệnh trên: chạy lần lượt `database/01_tao_csdl.sql` và `database/02_du_lieu_mau.sql`. Hai script này luôn tạo CSDL tên `thuexetulai`, nên khi dùng cách này hãy để `"database": "thuexetulai"` trong `ketnoi.json`. Chạy lại hai script sẽ xóa và tạo lại toàn bộ bảng, dùng khi cần đưa dữ liệu về trạng thái mẫu trước buổi demo.
+
+`ketnoi.json` chứa mật khẩu MySQL của từng máy nên không được đưa lên GitHub (đã có trong `.gitignore`).
 
 ### Mở ứng dụng
 
@@ -39,17 +41,19 @@ Các tệp `database/01_tao_csdl.sql` và `database/02_du_lieu_mau.sql` có th�
 .\.venv\Scripts\python.exe app.py
 ```
 
-Ứng dụng kiểm tra kết nối và các bảng trước khi mở [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Nhấn **Ctrl+C** trong Terminal để dừng ứng dụng. Kết nối MySQL được đọc từ `ketnoi.json` của máy chạy.
+Lần chạy đầu, ứng dụng tạo tệp `.secret_key` để giữ phiên đăng nhập qua các lần khởi động lại (tệp này cũng không đưa lên GitHub). Ứng dụng kiểm tra kết nối và các bảng trước khi mở [http://127.0.0.1:8000/](http://127.0.0.1:8000/). Nhấn **Ctrl+C** trong Terminal để dừng ứng dụng. Kết nối MySQL được đọc từ `ketnoi.json` của máy chạy.
 
-## Tài khoản mẫu
+## Dữ liệu mẫu và tài khoản
 
-Sau khi nạp dữ liệu mẫu, cả ba tài khoản dùng mật khẩu `Abc@123`.
+`database/02_du_lieu_mau.sql` nạp 10 nhân viên, 40 xe (Sedan, SUV, MPV, Hatchback, bán tải, xe điện, xe 16 chỗ; 4 xe đang ở tình trạng "Cần sửa chữa / Bảo dưỡng") và 25 khách hàng. Khách hàng Tô Hữu Nghĩa (CCCD `079095133445`) có giấy phép lái xe đã hết hạn, dùng để thử trường hợp hồ sơ không hợp lệ khi đặt xe.
 
-| Tài khoản | Vai trò | Chức năng |
+Tất cả tài khoản dùng mật khẩu `Abc@123`.
+
+| Vai trò | Tài khoản | Chức năng |
 | --- | --- | --- |
-| `quanly` | Quản lý | Xem, lọc, thêm, sửa và xóa xe |
-| `nhanvien` | Nhân viên cho thuê | Đặt xe, lập hợp đồng, bàn giao và nhận trả xe |
-| `ketoan` | Kế toán | Thu cọc, thanh toán, hoàn cọc, công nợ và thanh lý |
+| Quản lý | `quanly`, `quanly2` | Xem, lọc, thêm, sửa và xóa xe |
+| Nhân viên cho thuê | `nhanvien`, `nhanvien2` … `nhanvien5` | Đặt xe, lập hợp đồng, bàn giao và nhận trả xe |
+| Kế toán | `ketoan`, `ketoan2`, `ketoan3` | Thu cọc, thanh toán, hoàn cọc, công nợ và thanh lý |
 
 ## Luồng demo theo vai trò
 
@@ -65,6 +69,15 @@ Từ Terminal tại thư mục dự án:
 ```powershell
 .\.venv\Scripts\python.exe kiem_thu.py
 .\.venv\Scripts\python.exe kiem_thu_dong_thoi.py
+.\.venv\Scripts\python.exe kiem_thu_web.py
 ```
 
-Hai script sử dụng CSDL kiểm thử riêng `thuexetulai_kiemthu`. Chạy `kiem_thu.py` trước để tạo dữ liệu cần cho kiểm thử đồng thời. Tài khoản MySQL dùng cho kiểm thử cần quyền tạo và xóa CSDL kiểm thử.
+`kiem_thu.py` gồm 120 phép kiểm tra theo 12 kịch bản. `kiem_thu_web.py` đi trọn các màn hình web bằng Flask test client (23 phép kiểm tra) trên CSDL riêng `thuexetulai_kiemthu_web`. `kiem_thu.py` và `kiem_thu_dong_thoi.py` dùng CSDL kiểm thử riêng `thuexetulai_kiemthu`. Chạy `kiem_thu.py` trước để tạo dữ liệu cần cho kiểm thử đồng thời. Tài khoản MySQL dùng cho kiểm thử cần quyền tạo và xóa CSDL kiểm thử.
+
+## Một số quy tắc nghiệp vụ cần lưu ý khi demo
+
+- Hợp đồng phải có mức tiền cọc lớn hơn 0 và chỉ hoàn tất khi Kế toán đã thu đủ cọc.
+- Biên bản bàn giao được lập sớm nhất 60 phút trước giờ nhận ghi trong hợp đồng. Thời điểm của biên bản không được ở tương lai.
+- Khi còn khoản phát sinh "Chờ xác nhận", Kế toán chưa thể hoàn cọc. Cần xác nhận các khoản này ở màn hình Giao nhận xe trước.
+- Hợp đồng bị hủy sau khi đã thu cọc xuất hiện ở mục "Tiền cọc của hợp đồng đã hủy" trên màn hình Thanh toán để Kế toán hoàn cọc theo điều khoản.
+- Khi nhận trả trễ hạn, bấm "Đối chiếu hiện trạng" để hệ thống tính số giờ trễ, sau đó dùng nút "Thêm phí trả trễ" để ghi khoản phí theo điều khoản hợp đồng.

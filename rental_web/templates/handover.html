@@ -106,7 +106,7 @@
 
   {% if inbound and not locked %}
   <section class="card">
-    <header class="card-heading"><div><h2>Khoản phát sinh</h2><p>Chỉ khoản đã xác nhận được tính vào quyết toán.</p></div><button type="button" class="btn secondary" data-add-fee>{{ icon('plus', 17) }} Thêm khoản phát sinh</button></header>
+    <header class="card-heading"><div><h2>Khoản phát sinh</h2><p>Chỉ khoản đã xác nhận được tính vào quyết toán.</p></div><div class="actions">{% if late_hours %}<button type="button" class="btn secondary" data-add-fee data-mo-ta="Trả xe trễ {{ late_hours }} giờ" data-can-cu="Trả lúc {{ stamp(compared.thoiGian) }}, hạn trả {{ stamp(hd.ngayTra) }}; tính theo điều khoản trả trễ của hợp đồng">{{ icon('clock', 17) }} Thêm phí trả trễ</button>{% endif %}<button type="button" class="btn secondary" data-add-fee>{{ icon('plus', 17) }} Thêm khoản phát sinh</button></div></header>
     <div class="fee-blank" id="fee-blank" {% if draft_fees %}hidden{% endif %}>Chưa có khoản phát sinh.</div>
     <div class="table-scroll" id="fee-table" {% if not draft_fees %}hidden{% endif %}><table>
       <thead><tr><th>Mô tả</th><th>Căn cứ tính phí</th><th class="table-amount">Số tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>

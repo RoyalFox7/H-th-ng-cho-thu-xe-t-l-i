@@ -2,13 +2,18 @@
    HỆ THỐNG QUẢN LÝ CHO THUÊ XE TỰ LÁI - Nhóm 06
    Script tạo cơ sở dữ liệu trên MySQL 8.0.16 trở lên
    (từ bản 8.0.16 MySQL mới thực thi ràng buộc CHECK).
-   Dùng cho CSDL mới. Chạy trong MySQL Workbench (File > Run SQL Script) hoặc:
+   Script xóa và tạo lại toàn bộ bảng: chạy lại sẽ mất dữ liệu đang có.
+   Chạy trong MySQL Workbench (File > Run SQL Script) hoặc:
        mysql -u root -p < 01_tao_csdl.sql
    ===================================================================== */
 CREATE DATABASE IF NOT EXISTS thuexetulai
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE thuexetulai;
 SET NAMES utf8mb4;
+
+/* Xóa bảng cũ (theo thứ tự phụ thuộc) để có thể chạy lại script */
+DROP TABLE IF EXISTS CONGNO, HOADON, GIAODICHTHANHTOAN, PHATSINH, BIENBANGIAONHAN,
+                     HOPDONG, PHIEUDATXE, NHANVIEN, XE, KHACHHANG, MASINH;
 
 CREATE TABLE KHACHHANG (
     maKhachHang  VARCHAR(10)   NOT NULL,
@@ -191,6 +196,10 @@ CREATE TABLE MASINH (
    Trigger kiểm tra các ràng buộc liên bảng không biểu diễn được bằng CHECK
    (tầng BUS đã kiểm tra; trigger là lớp bảo vệ thứ hai ở mức CSDL)
    --------------------------------------------------------------------- */
+DROP TRIGGER IF EXISTS TRG_HOPDONG_NHATQUAN_INS;
+DROP TRIGGER IF EXISTS TRG_HOPDONG_NHATQUAN_UPD;
+DROP TRIGGER IF EXISTS TRG_PHATSINH_BIENBAN_INS;
+DROP TRIGGER IF EXISTS TRG_PHATSINH_BIENBAN_UPD;
 
 DELIMITER //
 

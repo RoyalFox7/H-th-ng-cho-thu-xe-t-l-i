@@ -75,7 +75,8 @@
           <label class="check-label"><input type="radio" name="da_hoan" value="on" required> Đã hoàn thành công</label>
           <label class="check-label"><input type="radio" name="da_hoan" value="pending" required> Chờ xử lý</label>
         </fieldset>
-        <div class="actions"><button class="btn primary" value="refund" name="action" {% if not q.conPhaiHoan %}disabled{% endif %}>Ghi nhận hoàn cọc</button></div>
+        {% if q.soKhoanChoXacNhan %}<div class="info-band warning">{{ icon('info', 17) }} Xác nhận hết các khoản phát sinh trước khi hoàn cọc, để số tiền hoàn không bị thừa.</div>{% endif %}
+        <div class="actions"><button class="btn primary" value="refund" name="action" {% if not q.conPhaiHoan or q.soKhoanChoXacNhan %}disabled{% endif %}>Ghi nhận hoàn cọc</button></div>
       </form>
       {% if pending %}
         <form method="post" class="card-form stack border-top">
@@ -98,6 +99,37 @@
 {% else %}
 <section class="card">{{ empty('wallet', 'Chưa chọn quyết toán', 'Chọn hợp đồng đã nhận trả xe để đối chiếu các khoản.') }}</section>
 {% endif %}
+<section class="card disclosure" id="coc-hop-dong-huy">
+  <header class="card-heading"><div><h2>Tiền cọc của hợp đồng đã hủy</h2><p>Hoàn cọc theo điều khoản hợp đồng cho các hợp đồng bị hủy trước khi giao xe.</p></div><span class="tile amber">{{ icon('wallet', 21) }}</span></header>
+  {% if cancelled %}
+  <div class="table-scroll"><table><thead><tr><th>Hợp đồng</th><th class="table-amount">Đã thu cọc</th><th class="table-amount">Đã hoàn</th><th class="table-amount">Chờ xử lý</th><th class="table-amount">Còn lại</th></tr></thead>
+  <tbody>{% for item, coc in cancelled %}<tr><td><strong>{{ item.maHopDong }}</strong><br><small class="muted">Phiếu {{ item.maPhieuDat }}</small></td><td class="numeric table-amount">{{ money(coc.daThu) }}</td><td class="numeric table-amount">{{ money(coc.daHoan) }}</td><td class="numeric table-amount">{{ money(coc.choXuLy) }}</td><td class="numeric table-amount">{{ money(coc.conLai) }}</td></tr>{% endfor %}</tbody></table></div>
+  {% set refundable = cancelled|selectattr('1.conLai')|list %}
+  {% if refundable %}
+  <form method="post" class="card-form stack border-top">
+    {{ csrf_input(csrf) }}
+    <div class="fields">
+      <label>Hợp đồng<select name="hop_dong_huy">{% for item, coc in refundable %}<option value="{{ item.maHopDong }}">{{ item.maHopDong }} · còn {{ money(coc.conLai) }}</option>{% endfor %}</select></label>
+      <label>Số tiền hoàn (₫)<input name="so_tien" inputmode="decimal" value="{{ plain(refundable[0][1].conLai) }}" required></label>
+    </div>
+    {{ select_method(methods) }}
+    <fieldset class="choice-panel">
+      <legend>Kết quả hoàn tiền</legend>
+      <label class="check-label"><input type="radio" name="da_hoan" value="on" required> Đã hoàn thành công</label>
+      <label class="check-label"><input type="radio" name="da_hoan" value="pending" required> Chờ xử lý</label>
+    </fieldset>
+    <div class="actions"><button class="btn primary" name="action" value="refund_cancelled">Ghi nhận hoàn cọc</button></div>
+  </form>
+  {% endif %}
+  {% if cancelled_pending %}
+  <form method="post" class="card-form stack border-top">
+    {{ csrf_input(csrf) }}
+    <label>Khoản hoàn cọc chờ xử lý<select name="giao_dich">{% for gd in cancelled_pending %}<option value="{{ gd.maGiaoDich }}">{{ gd.maGiaoDich }} · {{ gd.maHopDong }} · {{ money(gd.soTien) }}</option>{% endfor %}</select></label>
+    <div class="actions"><button class="btn secondary" name="action" value="confirm_cancelled" data-confirm="Xác nhận đã hoàn tiền cho giao dịch được chọn?">Xác nhận đã hoàn cọc</button></div>
+  </form>
+  {% endif %}
+  {% else %}<div class="card-form muted">Không có hợp đồng đã hủy nào còn tiền cọc.</div>{% endif %}
+</section>
 <section class="card disclosure">
   <header class="card-heading"><div><h2>Công nợ còn mở</h2><p>{{ debts|length }} khoản đang theo dõi</p></div></header>
   {% if debts %}
