@@ -1,0 +1,7 @@
+{% from "icons.html" import icon %}
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<div class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+  {{ icon('check' if category == 'success' else 'info', 19) }}<span>{{ message }}</span>
+  <button type="button" class="icon-btn" data-dismiss aria-label="Đóng thông báo">{{ icon('x', 16) }}</button>
+</div>
+{% endfor %}

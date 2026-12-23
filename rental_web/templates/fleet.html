@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "components.html" import pill, csrf_input, empty %}
+{% block content %}
+<div class="page-heading">
+  <div><h1>Quản lý đội xe</h1><p>Theo dõi tình trạng, đơn giá và hồ sơ từng xe.</p></div>
+  <a class="btn primary" href="{{ url_for('fleet', q=term, loai=kind, tt=status, moi=1) }}#xe-editor">{{ icon('plus', 19) }} Thêm xe mới</a>
+</div>
+
+<div class="metrics">
+  {% for label, value, glyph, tone in [('Tổng số xe', total, 'car', 'violet'), ('Sẵn sàng', summary[ready], 'check', 'green'), ('Đang thuê', summary[rented], 'clock', 'blue'), ('Cần bảo dưỡng', summary[repair], 'tool', 'amber')] %}
+  <article class="card metric">
+    <div><span>{{ label }}</span><strong>{{ value }}</strong></div>
+    <span class="tile {{ tone }}">{{ icon(glyph, 22) }}</span>
+  </article>
+  {% endfor %}
+</div>
+
+<div class="columns fleet-columns">
+  <section class="card list-card">
+    <header class="card-heading"><div><h2>Danh sách xe</h2><p>{{ cars|length }} / {{ total }} xe</p></div></header>
+    <form class="filters" method="get">
+      <label class="search-field">Tìm xe<span class="input-icon">{{ icon('search', 17) }}<input name="q" value="{{ term }}" placeholder="Biển số hoặc dòng xe"></span></label>
+      <label>Loại xe<select name="loai"><option value="">Tất cả</option>{% for item in kinds %}<option {% if item == kind %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+      <label>Tình trạng<select name="tt"><option value="">Tất cả</option>{% for item in states %}<option {% if item == status %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+      <button class="btn secondary" type="submit">Lọc</button>
+      {% if term or kind or status %}<a class="btn quiet" href="{{ url_for('fleet') }}">Xóa lọc</a>{% endif %}
+    </form>
+    {% if cars %}
+    <div class="table-scroll">
+      <table class="fleet-table">
+        <thead><tr><th>Xe</th><th>Loại xe</th><th>Đơn giá/ngày</th><th>Tình trạng</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+        <tbody>
+        {% for xe in cars %}
+        <tr class="{{ 'selected' if current and current.maXe == xe.maXe }}">
+          <td><div class="table-identity"><span class="mini-tile">{{ icon('car', 19) }}</span><div><strong>{{ car_name(xe) }}</strong><small>{{ xe.bienSo }}</small></div></div></td>
+          <td>{{ xe.loaiXe }} <span class="muted seats">· {{ xe.soCho }} chỗ</span></td>
+          <td class="numeric">{{ money(xe.donGiaThue) }}</td>
+          <td>{{ pill('Cần bảo dưỡng' if xe.tinhTrang == repair else xe.tinhTrang, 'green' if xe.tinhTrang == ready else 'blue' if xe.tinhTrang == rented else 'amber') }}</td>
+          <td><a class="icon-btn" title="Chỉnh sửa {{ car_name(xe) }}" aria-label="Chỉnh sửa {{ xe.bienSo }}" href="{{ url_for('fleet', q=term, loai=kind, tt=status, xe=xe.maXe) }}#xe-editor">{{ icon('edit', 17) }}</a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty('search', 'Không tìm thấy xe', 'Điều chỉnh bộ lọc hoặc thêm xe mới.') }}
+    {% endif %}
+  </section>
+
+  <section class="card editor" id="xe-editor">
+    {% if current or request.args.get('moi') or values.get('bienSo') %}
+    <header class="card-heading">
+      <div><h2>{{ 'Thông tin xe' if current else 'Thêm xe mới' }}</h2><p>{{ current.maXe ~ ' · ' ~ current.bienSo if current else 'Nhập thông tin xe để lưu vào đội xe.' }}</p></div>
+      <a class="icon-btn" href="{{ url_for('fleet', q=term, loai=kind, tt=status, xe='') }}" aria-label="Đóng thông tin xe">{{ icon('x', 18) }}</a>
+    </header>
+    <form method="post" class="stack card-form">
+      {{ csrf_input(csrf) }}
+      <input type="hidden" name="maXe" value="{{ current.maXe if current else '' }}">
+      <div class="fields">
+        <label>Biển số<input name="bienSo" placeholder="51H-234.56" value="{{ values.get('bienSo', '') }}" required></label>
+        <label>Loại xe<input name="loaiXe" list="car-types" placeholder="Sedan" value="{{ values.get('loaiXe', '') }}" required></label>
+        <datalist id="car-types">{% for item in kinds %}<option value="{{ item }}">{% endfor %}</datalist>
+        <label>Hãng xe<input name="hangXe" placeholder="Toyota" value="{{ values.get('hangXe', '') }}" required></label>
+        <label>Dòng xe<input name="dongXe" placeholder="Vios" value="{{ values.get('dongXe', '') }}" required></label>
+        <label>Số chỗ<input type="number" min="2" max="16" name="soCho" value="{{ plain(values.get('soCho')) }}" required></label>
+        <label>Đơn giá / ngày (₫)<input name="donGiaThue" inputmode="decimal" value="{{ plain(values.get('donGiaThue')) }}" required></label>
+      </div>
+      <label>Tình trạng<select name="tinhTrang">
+        {% for item in states if item != rented or (current and current.tinhTrang == rented) %}
+        <option {% if item == values.get('tinhTrang') %}selected{% endif %}>{{ item }}</option>
+        {% endfor %}
+      </select></label>
+      <div class="actions editor-actions">
+        <button class="btn primary" name="action" value="save">{{ icon('check', 17) }} {{ 'Lưu thay đổi' if current else 'Thêm xe' }}</button>
+        {% if current %}<button class="btn danger" name="action" value="delete" formnovalidate data-confirm="Xóa xe {{ current.bienSo }} khỏi danh sách?">{{ icon('trash', 17) }} Xóa xe</button>{% endif %}
+      </div>
+    </form>
+    {% else %}
+    <header class="card-heading"><div><h2>Hồ sơ xe</h2></div></header>
+    <div class="fleet-empty">
+      <div class="car-illustration"><span class="figure-ring ring-one"></span><span class="figure-ring ring-two"></span><span class="tile violet">{{ icon('car', 35) }}</span></div>
+      <h3>Chọn xe để xem chi tiết</h3><p>Bấm nút chỉnh sửa ở cuối dòng để xem hoặc cập nhật hồ sơ xe.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

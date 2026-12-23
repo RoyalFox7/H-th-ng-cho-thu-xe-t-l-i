@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% from "components.html" import pill, csrf_input, select_method, empty %}
+
+{% macro deposit_progress() %}
+<div class="amount-banner">
+  <div class="sum-line"><span>Đã thu tiền cọc</span><strong>{{ money(paid) }} <small>/ {{ money(hd.tienCoc) }}</small></strong></div>
+  <progress class="meter" aria-label="Tiến độ thu cọc" max="{{ hd.tienCoc or 1 }}" value="{{ paid if hd.tienCoc else 1 }}"></progress>
+  <small>{{ 'Còn thiếu ' ~ money(remaining) if remaining else 'Đã đáp ứng mức cọc' }}</small>
+</div>
+{% endmacro %}
+
+{% macro deposit_history() %}
+{% if logs %}
+<div class="table-scroll"><table>
+  <thead><tr><th>Mã giao dịch</th><th>Thời điểm</th><th class="table-amount">Số tiền</th></tr></thead>
+  <tbody>{% for item in logs %}<tr><td><strong>{{ item.maGiaoDich }}</strong><br><small class="muted">{{ item.phuongThuc }}</small></td><td>{{ stamp(item.thoiDiem) }}</td><td class="numeric table-amount">{{ money(item.soTien) }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="card-form muted">Chưa ghi nhận giao dịch tiền cọc.</div>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="page-heading">
+  <div><h1>{{ title }}</h1><p>{{ 'Ghi nhận tiền cọc khách đã nộp cho hợp đồng nháp.' if accounting else 'Lập bản nháp từ phiếu đặt và hoàn tất sau khi thu đủ cọc.' }}</p></div>
+  {% if hd %}<div class="actions">{% if hd.maHopDong %}<strong>{{ hd.maHopDong }}</strong>{% endif %}{{ pill(hd.trangThai, 'amber' if hd.trangThai == draft else 'slate') }}</div>{% endif %}
+</div>
+<section class="card selector">
+  <form method="get" class="actions">
+    <label>{{ 'Hợp đồng nháp' if accounting else 'Phiếu đặt đã xác nhận' }}
+      <select name="ma"><option value="">Chọn hồ sơ</option>{% for code, sub in choices %}<option value="{{ code }}" {% if code == chosen %}selected{% endif %}>{{ code }} · {{ sub }}</option>{% endfor %}</select>
+    </label>
+    <button class="btn secondary">Nạp thông tin</button>
+  </form>
+</section>
+
+{% if hd and accounting %}
+<div class="columns workflow-columns">
+  <section class="card">
+    <header class="card-heading"><div><h2>Hợp đồng {{ hd.maHopDong }}</h2><p>Phiếu đặt {{ hd.maPhieuDat }}</p></div>{{ pill(hd.trangThai, 'amber') }}</header>
+    <div class="card-form stack">
+      <dl class="data-pair">
+        <dt>Khách thuê</dt><dd>{{ customer.hoTen if customer else hd.maKhachHang }}</dd>
+        <dt>Xe</dt><dd>{{ car_name(xe) }}{% if xe %} · {{ xe.bienSo }}{% endif %}</dd>
+        <dt>Thời gian thuê</dt><dd>{{ stamp(hd.ngayNhan) }} → {{ stamp(hd.ngayTra) }}</dd>
+        <dt>Nhân viên lập</dt><dd>{{ hd.maNhanVienLap or '—' }}</dd>
+      </dl>
+      {{ deposit_progress() }}
+      <h3>Các lần thu cọc</h3>
+    </div>
+    {{ deposit_history() }}
+  </section>
+  <section class="card">
+    <header class="card-heading"><div><h2>Ghi nhận lần thu mới</h2></div><span class="tile green">{{ icon('wallet', 22) }}</span></header>
+    <form method="post" class="card-form stack">
+      {{ csrf_input(csrf) }}
+      <label>Số tiền thực nhận (₫)<input name="so_tien" inputmode="decimal" value="{{ plain(remaining) }}" required></label>
+      {{ select_method(methods) }}
+      <div class="info-band">{{ icon('info', 17) }} Xác nhận khi tiền đã thực nhận. Tổng tiền cọc tối đa {{ money(hd.tienCoc) }}.</div>
+      <div class="actions"><button name="action" value="deposit" class="btn primary wide-action" {% if not remaining %}disabled{% endif %}>Xác nhận đã nhận tiền</button></div>
+    </form>
+  </section>
+</div>
+{% elif hd %}
+<div class="columns workflow-columns">
+  <section class="card">
+    <header class="card-heading"><div><h2>Nội dung hợp đồng</h2><p>Phiếu đặt {{ hd.maPhieuDat }}</p></div><span class="tile violet">{{ icon('file', 22) }}</span></header>
+    <div class="identity-strip"><div><small>Khách thuê</small><strong>{{ customer.hoTen if customer else hd.maKhachHang }}</strong></div><div><small>Xe đã đặt</small><strong>{{ car_name(xe) }}{% if xe %} · {{ xe.bienSo }}{% endif %}</strong></div></div>
+    <form method="post" id="contract-editor" class="card-form stack">
+      {{ csrf_input(csrf) }}
+      <div class="fields">
+        <label>Nhận dự kiến<input name="nhan" type="datetime-local" step="1" value="{{ iso(hd.ngayNhan) }}" required {% if not editable %}readonly{% endif %}></label>
+        <label>Trả dự kiến<input name="tra" type="datetime-local" step="1" value="{{ iso(hd.ngayTra) }}" required {% if not editable %}readonly{% endif %}></label>
+        <label>Đơn giá/ngày (₫)<input name="don_gia" inputmode="decimal" value="{{ plain(hd.donGia) }}" required {% if not editable %}readonly{% endif %}></label>
+        <label>Tiền cọc yêu cầu (₫)<input name="tien_coc" inputmode="decimal" value="{{ plain(hd.tienCoc) }}" required {% if not editable %}readonly{% endif %}></label>
+      </div>
+      {% if editable %}<div class="info-band">{{ icon('calendar', 17) }} Hệ thống kiểm tra lại lịch xe khi bạn thay đổi ngày nhận hoặc trả.</div>{% endif %}
+      <label>Điều khoản<textarea name="dieu_khoan" rows="6" {% if not editable %}readonly{% endif %}>{{ hd.dieuKhoan or '' }}</textarea></label>
+    </form>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <header class="card-heading"><div><h2>Tiền cọc</h2><p>Kế toán xác nhận các lần thu cọc.</p></div><span class="tile green">{{ icon('wallet', 22) }}</span></header>
+      <div class="card-form">{{ deposit_progress() }}</div>
+      {{ deposit_history() }}
+    </section>
+    {% if editable %}
+    <section class="card">
+      <header class="card-heading"><h2>Hoàn tất hợp đồng</h2></header>
+      <div class="card-form stack">
+        <label class="check-label check-panel"><input type="checkbox" name="dong_y" form="contract-editor"><span>Khách đã đọc và đồng ý điều khoản<small>Xác nhận trước khi kích hoạt hợp đồng.</small></span></label>
+        {% if not hd.maHopDong %}<div class="info-band warning">{{ icon('info', 17) }} Lưu bản nháp để Kế toán có thể ghi nhận tiền cọc.</div>
+        {% elif remaining %}<div class="info-band warning">{{ icon('info', 17) }} Chưa thu đủ cọc. Còn thiếu {{ money(remaining) }}.</div>{% endif %}
+        <button class="btn primary wide-action" form="contract-editor" name="action" value="activate" {% if not hd.maHopDong or remaining %}disabled{% endif %}>{{ icon('check', 17) }} Hoàn tất hợp đồng</button>
+        <div class="actions">
+          <button class="btn secondary" name="action" value="draft" form="contract-editor">Lưu bản nháp</button>
+          <button class="btn danger" name="action" value="cancel_booking" form="contract-editor" formnovalidate data-confirm="Hủy phiếu {{ hd.maPhieuDat }} và giải phóng lịch xe?">Hủy phiếu đặt</button>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<section class="card">{{ empty('file', 'Chọn hồ sơ để bắt đầu', 'Thông tin khách thuê, xe và tiền cọc sẽ hiện ở đây.') }}</section>
+{% endif %}
+{% if not accounting and cancellable %}
+<details class="card disclosure"><summary>Hủy hợp đồng trước bàn giao</summary>
+  <form method="post" class="card-form actions">
+    {{ csrf_input(csrf) }}
+    <label>Hợp đồng đã có hiệu lực<select name="hop_dong">{% for item in cancellable %}<option>{{ item.maHopDong }}</option>{% endfor %}</select></label>
+    <button class="btn danger" name="action" value="cancel_contract" data-confirm="Hủy hợp đồng được chọn?">Hủy hợp đồng</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

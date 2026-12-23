@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% macro error_card() %}
+<section class="card empty error-card"><span class="tile violet">{{ icon('info', 24) }}</span><h1>{{ title }}</h1><p>{{ message }}</p><a class="btn primary" href="{{ url_for('index') }}">Về trang chính</a></section>
+{% endmacro %}
+{% block content %}{{ error_card() }}{% endblock %}
+{% block guest %}<main class="guest-error">{{ error_card() }}</main>{% endblock %}

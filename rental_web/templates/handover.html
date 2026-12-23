@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% from "components.html" import pill, csrf_input, empty %}
+{% macro fee_row(row) %}
+<tr data-fee>
+  <td>
+    <strong data-fee-label="mo_ta">{{ row[0] }}</strong>
+    <input type="hidden" name="mo_ta" value="{{ row[0] }}"><input type="hidden" name="anh" value="{{ row[3] }}">
+  </td>
+  <td><span data-fee-label="can_cu">{{ row[1] }}</span><input type="hidden" name="can_cu" value="{{ row[1] }}"></td>
+  <td class="numeric table-amount"><span data-fee-label="muc_phi">{{ row[2] }}</span><input type="hidden" name="muc_phi" value="{{ row[2] }}"></td>
+  <td><span class="pill {{ 'green' if row[4] == 'yes' else 'amber' }}"><span></span><span class="fee-status" data-fee-label="xac_nhan">{{ 'Đã xác nhận' if row[4] == 'yes' else 'Chờ xác nhận' }}</span></span><input type="hidden" name="xac_nhan" value="{{ row[4] }}"></td>
+  <td class="fee-actions"><button type="button" class="icon-btn" data-edit-fee aria-label="Sửa khoản phát sinh">{{ icon('edit', 17) }}</button><button type="button" class="icon-btn" data-remove-fee aria-label="Bỏ khoản phát sinh">{{ icon('trash', 17) }}</button></td>
+</tr>
+{% endmacro %}
+
+{% macro compare_row(label, before, after, match, text) %}
+<tr><th scope="row">{{ label }}</th><td>{{ before }}</td><td>{{ after }}</td><td>{{ pill(text, 'green' if match else 'amber') }}</td></tr>
+{% endmacro %}
+
+{% set inbound = tab == 'return' %}
+{% set locked = report or (inbound and not start) %}
+{% block content %}
+<div class="page-heading">
+  <div><h1>Bàn giao và nhận trả xe</h1><p>Lập biên bản, đối chiếu hiện trạng và ghi nhận phát sinh.</p></div>
+  {% if hd %}<nav class="segment" aria-label="Loại biên bản"><a class="{{ 'active' if not inbound }}" href="{{ url_for('handover', ma=chosen, tab='out') }}">Bàn giao</a><a class="{{ 'active' if inbound }}" href="{{ url_for('handover', ma=chosen, tab='return') }}">Nhận trả</a></nav>{% endif %}
+</div>
+<section class="card selector">
+  <form method="get" class="actions">
+    <label>Hợp đồng có hiệu lực<select name="ma"><option value="">Chọn hợp đồng</option>{% for item in options %}<option {% if item.maHopDong == chosen %}selected{% endif %}>{{ item.maHopDong }}</option>{% endfor %}</select></label>
+    <button class="btn secondary">Nạp hợp đồng</button>
+  </form>
+  {% if hd %}{{ pill('Đã nhận trả' if end else 'Đã bàn giao' if start else 'Chờ bàn giao', 'green' if start else 'amber') }}{% endif %}
+</section>
+
+{% if hd %}
+<section class="card identity-strip standalone">
+  <div><small>Khách thuê</small><strong>{{ customer.hoTen if customer else hd.maKhachHang }}</strong></div>
+  <div><small>Xe thuê</small><strong>{{ car_name(xe) }}{% if xe %} · {{ xe.bienSo }}{% endif %}</strong></div>
+  <div><small>Hạn trả</small><strong>{{ stamp(hd.ngayTra) }}</strong></div>
+  {% if late and inbound %}<div class="booking-context">{{ pill(late, 'green' if late == 'Trả đúng hạn' else 'amber') }}</div>{% endif %}
+</section>
+
+<form method="post" action="{{ url_for('handover', ma=chosen, tab=tab) }}" class="stack">
+  {{ csrf_input(csrf) }}
+  <div class="columns handover-columns">
+    <section class="card">
+      <header class="card-heading"><div><h2>{{ 'Lúc bàn giao' if inbound else 'Thông tin lịch thuê' }}</h2>{% if start and inbound %}<p>{{ start.maBienBan }} · {{ stamp(start.thoiGian) }}</p>{% endif %}</div><span class="tile blue">{{ icon('calendar', 22) }}</span></header>
+      <div class="card-form stack">
+        {% if inbound and start %}
+        <div class="fields">
+          <label>Số km<input readonly value="{{ start.soKm }}"></label>
+          <label>Nhiên liệu / pin (%)<input readonly value="{{ plain(start.mucNhienLieuPin) }}"></label>
+        </div>
+        <label>Tình trạng xe<textarea rows="2" readonly>{{ start.tinhTrangXe }}</textarea></label>
+        <label>Giấy tờ, phụ kiện<input readonly value="{{ start.giayToPhuKien or '—' }}"></label>
+        {% elif inbound %}
+          <p class="muted">Lập biên bản bàn giao để bắt đầu nhận trả xe.</p>
+          <div class="actions"><a class="btn secondary" href="{{ url_for('handover', ma=chosen, tab='out') }}">Mở bàn giao</a></div>
+        {% else %}
+          <dl class="data-pair">
+            <dt>Nhận dự kiến</dt><dd>{{ stamp(hd.ngayNhan) }}</dd>
+            <dt>Trả dự kiến</dt><dd>{{ stamp(hd.ngayTra) }}</dd>
+            <dt>Tiền cọc yêu cầu</dt><dd>{{ money(hd.tienCoc) }}</dd>
+          </dl>
+        {% endif %}
+      </div>
+    </section>
+    <section class="card">
+      <header class="card-heading"><div><h2>{{ 'Lúc nhận trả' if inbound else 'Biên bản bàn giao' }}</h2><p>{{ report.maBienBan if report else 'Biên bản mới' }}</p></div><span class="tile violet">{{ icon('key', 22) }}</span></header>
+      <div class="card-form stack">
+        <label>Thời điểm thực tế<input name="luc" type="datetime-local" step="1" value="{{ fields.get('luc', iso(report.thoiGian) if report else now) }}" required {% if locked %}readonly{% endif %}></label>
+        <div class="fields">
+          <label>Số km trên đồng hồ<input name="km" inputmode="numeric" value="{{ fields.get('km', report.soKm if report else '') }}" required {% if locked %}readonly{% endif %}></label>
+          <label>Nhiên liệu / pin (%)<input name="nhien_lieu" inputmode="decimal" value="{{ fields.get('nhien_lieu', plain(report.mucNhienLieuPin) if report else '') }}" required {% if locked %}readonly{% endif %}></label>
+        </div>
+        <label>Mô tả tình trạng xe<textarea name="tinh_trang" rows="2" required {% if locked %}readonly{% endif %}>{{ fields.get('tinh_trang', report.tinhTrangXe if report else '') }}</textarea></label>
+        <label>Giấy tờ và phụ kiện<input name="phu_kien" value="{{ fields.get('phu_kien', report.giayToPhuKien or '' if report else '') }}" {% if locked %}readonly{% endif %}></label>
+        {% if not locked %}
+        <div class="actions">
+          {% if inbound %}<button class="btn secondary" value="compare" name="action">{{ icon('search', 17) }} Đối chiếu hiện trạng</button>
+          {% else %}<button class="btn secondary" value="eligible" name="action" formnovalidate>Kiểm tra điều kiện</button><button class="btn primary" value="out" name="action">Lập biên bản bàn giao</button>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  {% if inbound and start and compared %}
+  {% set same_fuel = compared.mucNhienLieuPin == start.mucNhienLieuPin %}
+  {% set same_condition = (compared.tinhTrangXe or '')|trim|lower == (start.tinhTrangXe or '')|trim|lower %}
+  {% set same_accessories = (compared.giayToPhuKien or '')|trim|lower == (start.giayToPhuKien or '')|trim|lower %}
+  <section class="card">
+    <header class="card-heading"><h2>Đối chiếu hiện trạng</h2></header>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Hạng mục</th><th>Lúc bàn giao / hạn trả</th><th>Lúc nhận trả</th><th>Kết quả</th></tr></thead>
+      <tbody>
+        {{ compare_row('Thời điểm', stamp(hd.ngayTra), stamp(compared.thoiGian), late == 'Trả đúng hạn', late) }}
+        {{ compare_row('Số km', start.soKm, compared.soKm, compared.soKm >= start.soKm, ('Đã chạy ' ~ (compared.soKm - start.soKm) ~ ' km') if compared.soKm >= start.soKm else 'Số km giảm') }}
+        {{ compare_row('Nhiên liệu / pin', plain(start.mucNhienLieuPin) ~ '%', plain(compared.mucNhienLieuPin) ~ '%', same_fuel, 'Không đổi' if same_fuel else 'Có thay đổi') }}
+        {{ compare_row('Tình trạng xe', start.tinhTrangXe, compared.tinhTrangXe, same_condition, 'Không đổi' if same_condition else 'Có thay đổi') }}
+        {{ compare_row('Giấy tờ, phụ kiện', start.giayToPhuKien or '—', compared.giayToPhuKien or '—', same_accessories, 'Không đổi' if same_accessories else 'Có thay đổi') }}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if inbound and not locked %}
+  <section class="card">
+    <header class="card-heading"><div><h2>Khoản phát sinh</h2><p>Chỉ khoản đã xác nhận được tính vào quyết toán.</p></div><button type="button" class="btn secondary" data-add-fee>{{ icon('plus', 17) }} Thêm khoản phát sinh</button></header>
+    <div class="fee-blank" id="fee-blank" {% if draft_fees %}hidden{% endif %}>Chưa có khoản phát sinh.</div>
+    <div class="table-scroll" id="fee-table" {% if not draft_fees %}hidden{% endif %}><table>
+      <thead><tr><th>Mô tả</th><th>Căn cứ tính phí</th><th class="table-amount">Số tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+      <tbody id="fee-rows">{% for row in draft_fees %}{{ fee_row(row) }}{% endfor %}</tbody>
+    </table></div>
+    <div class="card-form" id="fee-totals" {% if not draft_fees %}hidden{% endif %}><div class="amount-banner"><div class="sum-line"><span>Tổng đã xác nhận</span><strong data-fee-confirmed>0 ₫</strong></div><small>Chờ xác nhận: <span data-fee-pending>0 ₫</span></small></div></div>
+    <div class="card-form actions border-top">
+      <label>Tình trạng xe sau khi nhận<select name="sau_nhan">{% for value in (ready, repair) %}<option {% if fields.get('sau_nhan') == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+      <button class="btn primary" value="return" name="action">{{ icon('check', 17) }} Lập biên bản nhận trả</button>
+    </div>
+  </section>
+  {% endif %}
+</form>
+
+{% if inbound and not locked %}
+<template id="fee-template">{{ fee_row(('', '', '', '', 'no')) }}</template>
+<dialog class="fee-dialog" id="fee-dialog" aria-labelledby="fee-dialog-title">
+  <header class="card-heading"><div><h2 id="fee-dialog-title">Thêm khoản phát sinh</h2><p>{{ chosen }} · {{ car_name(xe) }}</p></div><button type="button" class="icon-btn" data-close-fee aria-label="Đóng">{{ icon('x', 18) }}</button></header>
+  <form method="dialog" class="card-form stack">
+    <label>Mô tả<input name="mo_ta" required></label>
+    <label>Căn cứ tính phí<textarea name="can_cu" rows="2" required></textarea></label>
+    <div class="fields">
+      <label>Số tiền (₫)<input name="muc_phi" inputmode="decimal" pattern="[0-9]{1,16}([.,][0-9]{1,2})?" title="Nhập số tiền, tối đa hai chữ số thập phân" required></label>
+      <label>Đường dẫn ảnh (nếu có)<input name="anh"></label>
+    </div>
+    <fieldset class="choice-panel">
+      <legend>Khách đã đồng ý mức phí chưa?</legend>
+      <label class="check-label"><input type="radio" name="xac_nhan" value="yes"> Hai bên đã thống nhất</label>
+      <label class="check-label"><input type="radio" name="xac_nhan" value="no" checked> Chờ khách xác nhận</label>
+    </fieldset>
+    <div class="actions dialog-actions"><button type="button" class="btn secondary" data-close-fee>Hủy</button><button class="btn primary" data-save-fee>Thêm khoản</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if inbound and end %}
+<section class="card disclosure">
+  <header class="card-heading"><div><h2>Khoản phát sinh đã ghi nhận</h2></div></header>
+  {% if saved_fees %}
+  <div class="table-scroll"><table>
+    <thead><tr><th>Mô tả</th><th>Căn cứ</th><th class="table-amount">Số tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+    <tbody>{% for fee in saved_fees %}<tr>
+      <td>{{ fee.moTa }}</td><td>{{ fee.canCuTinhPhi }}</td><td class="numeric table-amount">{{ money(fee.soTien) }}</td>
+      <td>{{ pill(fee.trangThaiXacNhan, 'amber' if fee.trangThaiXacNhan == waiting_fee else 'green') }}</td>
+      <td>{% if fee.trangThaiXacNhan == waiting_fee %}
+        <form class="actions inline-form" method="post" action="{{ url_for('handover', ma=chosen, tab='return') }}">
+          {{ csrf_input(csrf) }}<input type="hidden" name="ma_phi" value="{{ fee.maPhatSinh }}">
+          <input name="so_tien" inputmode="decimal" aria-label="Số tiền thống nhất" value="{{ plain(fee.soTien) }}" required>
+          <button class="btn secondary" name="action" value="confirm_fee">Xác nhận phí</button>
+        </form>
+      {% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<div class="card-form muted">Biên bản không có khoản phát sinh.</div>{% endif %}
+</section>
+{% endif %}
+{% else %}<section class="card">{{ empty('key', 'Chọn hợp đồng để giao nhận', 'Chọn một hợp đồng có hiệu lực để lập hoặc xem biên bản.') }}</section>{% endif %}
+{% endblock %}

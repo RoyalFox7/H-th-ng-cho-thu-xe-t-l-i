@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "components.html" import pill, csrf_input, empty %}
+{% block content %}
+<div class="page-heading"><div><h1>Xử lý đặt xe</h1><p>Tra cứu hồ sơ khách, kiểm tra lịch trống và giữ xe.</p></div>{% if pd %}<a class="btn primary" href="{{ url_for('booking') }}">{{ icon('plus', 18) }} Tạo phiếu mới</a>{% endif %}</div>
+<section class="card selector">
+  <form method="get" class="actions"><label>Mở phiếu đã xác nhận<select name="phieu"><option value="">Chọn phiếu đặt</option>{% for item in bookings %}<option value="{{ item.maPhieuDat }}" {% if pd and pd.maPhieuDat == item.maPhieuDat %}selected{% endif %}>{{ item.maPhieuDat }} · {{ item.maXe }} · {{ stamp(item.thoiGianNhanDuKien) }}</option>{% endfor %}</select></label><button class="btn secondary">Mở phiếu</button></form>
+  {% if pd %}<a class="btn quiet" href="{{ url_for('contract', ma=pd.maPhieuDat) }}">Lập hợp đồng {{ icon('arrow', 17) }}</a>{% else %}<span class="selector-tip">Mở phiếu cũ để đổi xe, đổi lịch hoặc hủy phiếu.</span>{% endif %}
+</section>
+
+<form method="post" class="columns booking-columns">
+  {{ csrf_input(csrf) }}
+  <div class="stack">
+    <section class="card">
+      <header class="card-heading"><div><h2>Hồ sơ khách hàng</h2><p>Tìm theo CCCD hoặc nhập hồ sơ mới.</p></div>{% if values.get("maKhachHang") %}{{ pill("Đã có hồ sơ · " ~ values.maKhachHang, "blue") }}{% else %}<span class="tile violet">{{ icon('user', 21) }}</span>{% endif %}</header>
+      <div class="card-form stack">
+        <div class="search-action"><label>Số CCCD<input name="CCCD" inputmode="numeric" maxlength="12" value="{{ values.get('CCCD', '') }}" required {% if pd %}readonly{% endif %}></label>{% if not pd %}<button class="btn secondary" name="action" value="lookup" formnovalidate>{{ icon('search', 16) }} Tra cứu</button>{% endif %}</div>
+        <div class="fields">
+          <label>Họ và tên<input name="hoTen" value="{{ values.get('hoTen', '') }}" required {% if pd %}readonly{% endif %}></label>
+          <label>Số điện thoại<input name="soDienThoai" inputmode="tel" value="{{ values.get('soDienThoai', '') }}" required {% if pd %}readonly{% endif %}></label>
+          <label>Số GPLX<input name="GPLX" value="{{ values.get('GPLX', '') }}" required {% if pd %}readonly{% endif %}></label>
+          <label>Hạn GPLX<input name="hanGPLX" type="date" value="{{ values.get('hanGPLX', '') }}" required {% if pd %}readonly{% endif %}></label>
+        </div>
+        {% if profile_valid %}<div class="info-band success" role="status" data-profile-valid>{{ icon('check', 17) }} Hồ sơ hợp lệ cho thời gian thuê đã chọn.</div>{% endif %}
+        <div class="actions"><button class="btn quiet" name="action" value="profile" formnovalidate>{{ icon('check', 16) }} Kiểm tra hồ sơ</button></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <header class="card-heading"><div><h2>Lịch thuê dự kiến</h2></div><span class="tile blue">{{ icon('calendar', 21) }}</span></header>
+      <div class="card-form stack">
+        <label>Loại xe<select name="loai" required><option value="">Chọn loại xe</option>{% for item in kinds %}<option {% if item == values.get('loai') %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+        <div class="fields">
+          <label>Nhận xe<input name="nhan" type="datetime-local" step="1" value="{{ values.get('nhan', '') }}" required></label>
+          <label>Trả xe<input name="tra" type="datetime-local" step="1" value="{{ values.get('tra', '') }}" required></label>
+        </div>
+        <div class="actions booking-context"><span class="muted">{% if days %}Số ngày tính tiền: <strong>{{ days }} ngày</strong>{% else %}Chọn lịch để tính số ngày thuê.{% endif %}</span><button class="btn primary" name="action" value="check" formnovalidate>{{ icon('search', 17) }} Kiểm tra xe trống</button></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <header class="card-heading"><div><h2>Xe đáp ứng</h2>{% if days %}<p>{{ values.loai }} · {{ pickup }} → {{ dropoff }}</p>{% endif %}</div>{% if days %}{{ pill(results|length ~ ' lựa chọn', 'green') }}{% else %}<span class="tile green">{{ icon('car', 21) }}</span>{% endif %}</header>
+    {% if results %}
+      <div class="card-form stack" data-rental-quote>
+        {% for xe, existing in results %}
+        <label class="car-choice">
+          <input type="radio" name="xe" value="{{ xe.maXe }}" data-rate="{{ money(xe.donGiaThue) }}" data-quote="{{ money(xe.donGiaThue * days) }}" required {% if selected_xe.maXe == xe.maXe %}checked{% endif %}>
+          <span class="mini-tile">{{ icon('car', 20) }}</span>
+          <span class="choice-name"><strong>{{ car_name(xe) }}</strong><small>{{ xe.bienSo }} · {{ xe.soCho }} chỗ · {{ xe.maXe }}{% if existing %} · Kiểm tra khi lưu{% endif %}</small></span>
+          <span class="choice-price"><strong>{{ money(xe.donGiaThue) }}</strong><small>/ ngày</small></span>
+        </label>
+        {% endfor %}
+        <div class="quote stack">
+          <div class="split-line"><span>Tiền thuê tạm tính</span><span>{{ days }} × <strong data-quote-rate>{{ money(selected_xe.donGiaThue) }}</strong></span></div>
+          <div class="split-line quote-total"><strong>Tạm tính</strong><strong data-quote-total aria-live="polite">{{ money(selected_xe.donGiaThue * days) }}</strong></div>
+        </div>
+        <div class="info-band warning" role="status" data-stale-quote hidden>{{ icon('clock', 17) }} Lịch đã thay đổi. Kiểm tra xe trống để cập nhật tạm tính.</div>
+        <div class="actions"><button class="btn primary wide-action" name="action" value="save">{{ icon('check', 17) }} {{ 'Lưu thay đổi phiếu' if pd else 'Lập phiếu đặt xe' }}</button></div>
+      </div>
+    {% elif days %}{{ empty('car', 'Chưa có xe đáp ứng', 'Thử đổi loại xe hoặc khung giờ thuê.') }}
+    {% else %}{{ empty('calendar', 'Kiểm tra lịch thuê', 'Chọn loại xe và thời điểm nhận, trả để xem xe có thể đặt.') }}
+    {% endif %}
+    {% if overlaps %}
+    <div class="card-form stack">
+      <h3>Xe trùng lịch</h3>
+      {% for xe in overlaps %}<div class="split-line"><span>{{ car_name(xe) }} · {{ xe.bienSo }}</span>{{ pill('Trùng lịch', 'amber') }}</div>{% endfor %}
+    </div>
+    {% endif %}
+    {% if pd %}
+    <div class="card-form actions border-top"><button class="btn danger" name="action" value="cancel" formnovalidate data-confirm="Hủy phiếu {{ pd.maPhieuDat }} và giải phóng lịch xe?">{{ icon('trash', 17) }} Hủy phiếu đặt</button></div>
+    {% endif %}
+  </section>
+</form>
+{% endblock %}
