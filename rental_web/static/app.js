@@ -161,3 +161,31 @@ if (feeDialog && feeRows && feeTemplate) {
 
   refreshFees();
 }
+
+// Bộ lọc tự áp dụng: chọn loại xe hoặc tình trạng là lọc ngay; gõ ô tìm xe thì lọc sau khi ngừng gõ.
+const autoFilter = document.querySelector("form[data-auto-filter]");
+if (autoFilter) {
+  const search = autoFilter.querySelector("input[name=q]");
+  let timer;
+  const apply = () => {
+    if (search) sessionStorage.setItem("fleet-search-focus", document.activeElement === search ? "1" : "");
+    autoFilter.requestSubmit();
+  };
+  autoFilter.addEventListener("change", (event) => {
+    if (event.target.matches("select")) apply();
+  });
+  if (search) {
+    search.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(apply, 450);
+    });
+    search.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); clearTimeout(timer); apply(); }
+    });
+    if (sessionStorage.getItem("fleet-search-focus") === "1") {
+      sessionStorage.removeItem("fleet-search-focus");
+      search.focus();
+      search.setSelectionRange(search.value.length, search.value.length);
+    }
+  }
+}

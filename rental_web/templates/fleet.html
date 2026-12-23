@@ -18,11 +18,11 @@
 <div class="columns fleet-columns">
   <section class="card list-card">
     <header class="card-heading"><div><h2>Danh sách xe</h2><p>{{ cars|length }} / {{ total }} xe</p></div></header>
-    <form class="filters" method="get">
+    <form class="filters" method="get" data-auto-filter>
       <label class="search-field">Tìm xe<span class="input-icon">{{ icon('search', 17) }}<input name="q" value="{{ term }}" placeholder="Biển số hoặc dòng xe"></span></label>
       <label>Loại xe<select name="loai"><option value="">Tất cả</option>{% for item in kinds %}<option {% if item == kind %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
       <label>Tình trạng<select name="tt"><option value="">Tất cả</option>{% for item in states %}<option {% if item == status %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
-      <button class="btn secondary" type="submit">Lọc</button>
+      <noscript><button class="btn secondary" type="submit">Lọc</button></noscript>
       {% if term or kind or status %}<a class="btn quiet" href="{{ url_for('fleet') }}">Xóa lọc</a>{% endif %}
     </form>
     {% if cars %}

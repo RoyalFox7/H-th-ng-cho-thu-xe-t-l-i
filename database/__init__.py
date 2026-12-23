@@ -7,13 +7,28 @@ import pymysql
 
 SQL_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = SQL_DIR.parent / "ketnoi.json"
+COT_BAT_BUOC = (("KHACHHANG", "matKhauHash"), ("PHIEUDATXE", "ghiChu"))
 TABLES = {
     "KHACHHANG", "XE", "NHANVIEN", "PHIEUDATXE", "HOPDONG", "BIENBANGIAONHAN",
     "PHATSINH", "GIAODICHTHANHTOAN", "HOADON", "CONGNO", "MASINH",
 }
 
 
+MAC_DINH = {"host": "localhost", "port": 3306, "user": "root", "password": "", "database": "thuexetulai"}
+
+
+def tao_tep_cau_hinh(duong_dan=CONFIG_PATH):
+    """Lần chạy đầu chưa có ketnoi.json thì tạo tệp với cấu hình mặc định để người dùng điền mật khẩu."""
+    duong_dan = Path(duong_dan)
+    if not duong_dan.exists():
+        duong_dan.write_text(json.dumps(MAC_DINH, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+        return True
+    return False
+
+
 def doc_cau_hinh():
+    """Đọc ketnoi.json; lần chạy đầu chưa có tệp này thì tự tạo với cấu hình mặc định."""
+    tao_tep_cau_hinh()
     with CONFIG_PATH.open(encoding="utf-8-sig") as config:
         data = json.load(config)
     if not isinstance(data, dict):
@@ -87,6 +102,31 @@ def kiem_tra_csdl(config):
             present = {row[0].upper() for row in cursor}
             missing = sorted(TABLES - present)
             if missing:
-                raise ValueError("CSDL thiếu bảng: " + ", ".join(missing))
+                raise ValueError("CSDL thiếu bảng: " + ", ".join(missing)
+                                 + ". Chạy python app.py --reset-db để tạo lại CSDL.")
+            for table, column in COT_BAT_BUOC:
+                cursor.execute(f"SHOW COLUMNS FROM {table} LIKE %s", (column,))
+                if cursor.fetchone() is None:
+                    raise ValueError(f"CSDL đang theo bản cũ (bảng {table} chưa có cột {column} của trang khách hàng). "
+                                     "Chạy python app.py --reset-db để tạo lại CSDL.")
             cursor.execute("SELECT VERSION()")
             return cursor.fetchone()[0]
+
+
+def dem_du_lieu(config):
+    """Số bản ghi của các bảng chính, để biết CSDL đã có dữ liệu mẫu chưa."""
+    with pymysql.connect(**config, charset="utf8mb4", connect_timeout=5) as connection:
+        with connection.cursor() as cursor:
+            ket_qua = {}
+            for table in ("NHANVIEN", "XE", "KHACHHANG", "PHIEUDATXE", "HOPDONG"):
+                cursor.execute(f"SELECT COUNT(*) FROM {table}")
+                ket_qua[table] = cursor.fetchone()[0]
+            return ket_qua
+
+
+def xoa_csdl(config):
+    name = ten_csdl(config["database"])
+    server_config = {key: value for key, value in config.items() if key != "database"}
+    with pymysql.connect(**server_config, charset="utf8mb4", connect_timeout=5) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(f"DROP DATABASE IF EXISTS `{name}`")

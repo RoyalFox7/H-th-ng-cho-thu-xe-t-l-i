@@ -32,6 +32,10 @@ class DataProvider:
         if duongDanTep is None:
             duongDanTep = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                        "ketnoi.json")
+        if not os.path.exists(duongDanTep):   # lần chạy đầu: tạo ketnoi.json với cấu hình mặc định
+            with open(duongDanTep, "w", encoding="utf-8") as f:
+                json.dump(dict(host="localhost", port=3306, user="root", password="", database="thuexetulai"),
+                          f, indent=4, ensure_ascii=False)
         if not os.path.exists(duongDanTep):
             raise RuntimeError("Không tìm thấy tệp cấu hình kết nối: " + duongDanTep)
         with open(duongDanTep, encoding="utf-8") as f:

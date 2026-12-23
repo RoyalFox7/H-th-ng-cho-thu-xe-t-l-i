@@ -9,7 +9,7 @@ Dự án web của Nhóm 06 sử dụng Python, Flask và MySQL. Hệ thống h�
 | `thuexetulai/` | Lớp nghiệp vụ, truy cập dữ liệu và các lớp dữ liệu |
 | `database/` | Công cụ khởi tạo và kiểm tra MySQL, kèm hai script SQL |
 | `requirements.txt` | Thư viện Python của dự án |
-| `ketnoi.example.json` | Cấu hình kết nối MySQL mẫu |
+| `ketnoi.json` | Cấu hình kết nối MySQL của từng máy (tự tạo ở lần chạy đầu, không đưa lên GitHub) |
 
 ## Chạy trên Windows
 
@@ -22,7 +22,7 @@ py -m venv .venv
 
 ### Tạo cơ sở dữ liệu lần đầu
 
-1. Sao chép `ketnoi.example.json` thành `ketnoi.json`. Điền tài khoản và mật khẩu MySQL, đồng thời kiểm tra `host`, `port` và tên `database`.
+1. Chạy `.\.venv\Scripts\python.exe app.py --check-db` một lần: nếu chưa có `ketnoi.json`, ứng dụng tự tạo tệp này với `localhost`, cổng `3306`, tài khoản `root`, mật khẩu trống. Mở `ketnoi.json`, điền mật khẩu MySQL của máy mình (sửa `host`, `port`, `database` nếu khác). Tệp này nằm trong `.gitignore` nên mật khẩu không bị đưa lên GitHub.
 2. Chạy lệnh dưới đây để tạo 11 bảng, khóa, ràng buộc, trigger và nạp xe, khách hàng, tài khoản mẫu. Tài khoản MySQL cần quyền tạo CSDL, bảng và trigger.
 
    ```powershell
@@ -34,6 +34,8 @@ Lệnh khởi tạo yêu cầu tên CSDL mới. Để giữ dữ liệu đã có
 Có thể tạo CSDL bằng MySQL Workbench thay cho lệnh trên: chạy lần lượt `database/01_tao_csdl.sql` và `database/02_du_lieu_mau.sql`. Hai script này luôn tạo CSDL tên `thuexetulai`, nên khi dùng cách này hãy để `"database": "thuexetulai"` trong `ketnoi.json`. Chạy lại hai script sẽ xóa và tạo lại toàn bộ bảng, dùng khi cần đưa dữ liệu về trạng thái mẫu trước buổi demo.
 
 `ketnoi.json` chứa mật khẩu MySQL của từng máy nên không được đưa lên GitHub (đã có trong `.gitignore`).
+
+Kiểm tra CSDL bất cứ lúc nào bằng `.\.venv\Scripts\python.exe app.py --check-db`: lệnh báo kết nối, số nhân viên, xe, khách hàng hiện có, và báo nếu CSDL còn theo bản cũ (chưa có cột của trang khách hàng) hoặc chưa có dữ liệu mẫu. Khi đó, hoặc khi muốn đưa dữ liệu về trạng thái mẫu, chạy `.\.venv\Scripts\python.exe app.py --reset-db` và gõ `CO` để xác nhận: lệnh xóa CSDL đang có, tạo lại các bảng và nạp dữ liệu mẫu.
 
 ### Mở ứng dụng
 
